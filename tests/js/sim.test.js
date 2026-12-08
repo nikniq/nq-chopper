@@ -847,3 +847,23 @@ console.log('missile upgrades ok');
     assert.ok(ranked, 'tank earned a promotion (kills ' + t.kills + ')');
     console.log('promotions ok');
 }
+
+// Rescue winch: a low hover picks up hostages without landing
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 4 });
+    const p = s.players[0]; p.credits = 999;
+    Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'winch' })]);
+    assert.strictEqual(p.upgrades.winch, 1);
+    const h = s.hostages.find(x => x.state === 'waiting' && !x.wounded);
+    s.huts.forEach(hh => { hh.garrison = null; });
+    let got = false;
+    const hx = h.x - p.width / 2 + 40;
+    for (let i = 0; i < 600 && !got; i++) {
+        p.x = hx; p.y = Sim.GROUND_Y - p.height - 40; p.vx = 0; p.vy = 0; p.landed = false;
+        Sim.step(s, [Sim.EMPTY]);
+        got = p.carrying > 0;
+    }
+    assert.ok(got, 'winched a hostage aboard while hovering');
+    assert.ok(!p.landed);
+    console.log('rescue winch ok');
+}

@@ -63,7 +63,7 @@
     function announce(text) { if (announcer && text !== lastAnnounced) { lastAnnounced = text; announcer.textContent = text; } }
     const shopButtons = [
         [document.getElementById('buySoldier'), 'soldier'], [document.getElementById('buyTank'), 'tank'], [document.getElementById('buyRpg'), 'rpg'], [document.getElementById('buyDrone'), 'drone'],
-        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'],
+        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'], [document.getElementById('buyWinch'), 'winch'],
         [document.getElementById('buyStrike'), 'strike'], [document.getElementById('rallyBtn'), 'rally'], [document.getElementById('troopsBtn'), 'troops']
     ];
 
@@ -1829,6 +1829,14 @@
                 drawHealthBar(a, 60);
             } else { drawHeli(a, c.body, c.glass, false); drawHealthBar(a, 40); }
         }
+        // Winch cable down to the ground while hovering low to pick up hostages
+        sim.players.forEach(p => {
+            if (!p.winching || !isVisible(cx(p))) return;
+            const x = cx(p) + p.dir * 4, y0 = p.y + p.height, sway = Math.sin(frame / 12) * 2;
+            ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1.2; if (ctx.setLineDash) ctx.setLineDash([3, 2]);
+            ctx.beginPath(); ctx.moveTo(x, y0); ctx.quadraticCurveTo(x + sway, (y0 + GROUND_Y) / 2, x + sway * 0.5, GROUND_Y - 6); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+            ctx.fillStyle = '#fd4'; ctx.fillRect(x + sway * 0.5 - 3, GROUND_Y - 8, 6, 4);
+        });
         sim.players.forEach(p => {
             const c = colorsOf(p.team), isLocal = p.id === localId;
             if (!p.alive && p.respawn > 120) return; // wreck gone until redeploy
@@ -2346,7 +2354,7 @@
     // =====================================================================
     const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', KeyG: 'boost' };
     const BUYKEYS = { Digit1: 'soldier', Numpad1: 'soldier', Digit2: 'tank', Numpad2: 'tank', Digit3: 'gun', Numpad3: 'gun', Digit4: 'armor', Numpad4: 'armor',
-        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone' };
+        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'winch' };
     const inPlay = () => screen === 'playing';
     document.addEventListener('keydown', e => {
         Sound.unlock();

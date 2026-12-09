@@ -342,6 +342,7 @@
             denied() { tone('sawtooth', 200, 150, 0.12, 0.06); },
             lock() { tone('square', 1320, 1320, 0.05, 0.06); tone('square', 1320, 1320, 0.05, 0.06, 0.08); },
             wave() { [392, 523, 659, 784].forEach((f, i) => tone('square', f, f, 0.2, 0.08, i * 0.12)); },
+            streak(n) { const b = 523 + n * 60; [b, b * 1.26, b * 1.5].forEach((f, i) => tone('square', f, f, 0.1, 0.07, i * 0.07)); },
             die() { noise(0.9, 0.5, 600); tone('sawtooth', 220, 20, 1.0, 0.25); },
             alarm() { tone('square', 880, 880, 0.08, 0.05); tone('square', 660, 660, 0.08, 0.05, 0.1); },
             threat() { tone('triangle', 1500, 1200, 0.05, 0.05); },
@@ -900,7 +901,7 @@
             if (screen !== 'playing' || Math.abs(targetCam - cameraX) > GAME_WIDTH) { cameraX = targetCam; camV = 0; }
             else { camV += (targetCam - cameraX) * 0.02; camV *= 0.78; cameraX += camV; }
             cameraX = clamp(cameraX, 0, WORLD_WIDTH - GAME_WIDTH);
-            rescueTick(p); medalTick(p);
+            rescueTick(p); medalTick(p); streakTick(p);
             if (isTouch) feelTick(p);
             if (screen === 'playing' && p.alive && p.health / p.maxHealth < 0.3 && frame % 45 === 0) Sound.alarm();
         }
@@ -2002,6 +2003,25 @@
     // End-of-run combat debrief from the simulation's per-pilot ledger
     // Wave medals (display only): measured from a client snapshot taken when each wave starts
     let medalWave = 0, medalFrame = 0, medalDmg = 0;
+    // Multi-kill announcer (client-only): kills by the local pilot within 2.5 s chain into a streak
+    const STREAKS = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'MULTI KILL', 'RAMPAGE', 'UNSTOPPABLE'];
+    let streakKills = -1, streakN = 0, streakAt = 0;
+    function killCount(st) { return st.tanks + st.aa + st.soldiers + st.helis + (st.bosses || 0); }
+    function streakTick(p) {
+        if (!p || !p.stats) return;
+        const k = killCount(p.stats);
+        if (streakKills < 0 || k < streakKills) { streakKills = k; return; }
+        if (k > streakKills) {
+            streakN = sim.frame - streakAt <= 150 ? streakN + (k - streakKills) : k - streakKills;
+            streakAt = sim.frame; streakKills = k;
+            if (streakN >= 2) {
+                const name = STREAKS[Math.min(streakN, STREAKS.length - 1)];
+                addText(cx(p), p.y - 46, name + '!', streakN >= 5 ? '#f6c' : '#fc3', true);
+                Sound.streak(Math.min(streakN, 6)); announce(name);
+                if (streakN >= 4) shake = Math.max(shake, 5);
+            }
+        }
+    }
     function medalTick(p) { if (sim.wave !== medalWave) { medalWave = sim.wave; medalFrame = sim.frame; medalDmg = p.stats.dmgTaken; } }
     function waveMedals() {
         const p = local(), out = [];

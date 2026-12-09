@@ -380,6 +380,8 @@
     let screen = 'title';         // solo: title | playing | paused | gameover    versus: lobby | countdown | playing | over
     let screenTimer = 0, frame = 0;
     let highScore = loadHighScore(), newBest = false, submitStatus = '';
+    // Personal records beyond score (client-only): furthest wave and longest kill streak
+    let bestWave = parseInt(lsGet('nqBestWave', '0'), 10) || 0, bestStreak = parseInt(lsGet('nqBestStreak', '0'), 10) || 0, runStreak = 0, newRecords = [];
     let localId = match && match.role === 'guest' ? 1 : 0;
     let cameraX = 0, shake = 0, particles = [], floatTexts = [];
     const input = { left: false, right: false, up: false, down: false, fire: false, boost: false };
@@ -642,7 +644,7 @@
     // =====================================================================
     function startSolo() {
         sim = Sim.createGame({ mode: 'solo', seed: daily ? daily.seed | 0 : (Date.now() ^ (Math.random() * 0x7fffffff)) | 0 });
-        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = '';
+        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = [];
         runners = []; seatPrev = 0; rescuedPrev = 0; camLead = 0; camV = 0;
         if (shareBtn) shareBtn.style.display = 'none';
         track('game_start', { mode: daily ? 'daily' : 'solo' });
@@ -682,6 +684,10 @@
             screen = 'gameover'; screenTimer = 0; clearInput();
             const p = local();
             if (p.score > highScore) { highScore = p.score; newBest = true; saveHighScore(highScore); }
+            if (sim.wave > bestWave && bestWave > 0) newRecords.push('WAVE ' + sim.wave);
+            if (sim.wave > bestWave) { bestWave = sim.wave; lsSet('nqBestWave', String(bestWave)); }
+            if (runStreak > bestStreak && bestStreak > 0) newRecords.push('STREAK ' + runStreak);
+            if (runStreak > bestStreak) { bestStreak = runStreak; lsSet('nqBestStreak', String(bestStreak)); }
             submitScore(p);
             if (shareBtn) shareBtn.style.display = '';
             track('game_over', { mode: daily ? 'daily' : 'solo', score: p.score, wave: sim.wave, rescued: p.rescued, new_best: newBest, tanks: p.stats.tanks, full_loads: p.stats.fullLoads });
@@ -2014,6 +2020,7 @@
         if (k > streakKills) {
             streakN = sim.frame - streakAt <= 150 ? streakN + (k - streakKills) : k - streakKills;
             streakAt = sim.frame; streakKills = k;
+            if (streakN > runStreak) runStreak = streakN;
             if (streakN >= 2) {
                 const name = STREAKS[Math.min(streakN, STREAKS.length - 1)];
                 addText(cx(p), p.y - 46, name + '!', streakN >= 5 ? '#f6c' : '#fc3', true);
@@ -2276,7 +2283,8 @@
             bigText('SCORE ' + p.score, 172, 24, '#fff');
             bigText(`RESCUED ${p.rescued}   LOST ${p.lost}   WAVE ${sim.wave}`, 198, 16, '#ccc');
             drawDebrief(p, 222);
-            if (newBest) bigText('NEW BEST SCORE!', 290, 20, '#ff0'); else bigText('BEST ' + highScore, 290, 16, '#ccc');
+            if (newBest) bigText('NEW BEST SCORE!', 290, 20, '#ff0'); else bigText('BEST ' + highScore + '   ·   FURTHEST WAVE ' + bestWave + (bestStreak > 1 ? '   ·   LONGEST STREAK ' + bestStreak : ''), 290, 14, '#ccc');
+            if (newRecords.length) bigText('NEW RECORD: ' + newRecords.join('  ·  '), 272, 15, '#ffd700');
             if (submitStatus) bigText(submitStatus, 310, 13, '#8f8');
             if (screenTimer > 30 && blink) bigText(isTouch ? 'TAP TO RETRY' : 'PRESS R OR SPACE TO RETRY', 334, 18, '#0f0');
             loadBoard(); drawBoardPanel(GAME_WIDTH - 200, 8, daily ? 'TODAY\'S TOP PILOTS' : 'TOP PILOTS');

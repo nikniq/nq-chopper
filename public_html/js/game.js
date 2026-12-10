@@ -63,7 +63,7 @@
     function announce(text) { if (announcer && text !== lastAnnounced) { lastAnnounced = text; announcer.textContent = text; } }
     const shopButtons = [
         [document.getElementById('buySoldier'), 'soldier'], [document.getElementById('buyTank'), 'tank'], [document.getElementById('buyRpg'), 'rpg'], [document.getElementById('buyDrone'), 'drone'],
-        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'], [document.getElementById('buyWinch'), 'winch'],
+        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'], [document.getElementById('buyWinch'), 'winch'], [document.getElementById('buyPlating'), 'plating'], [document.getElementById('buyJammer'), 'jammer'],
         [document.getElementById('buyStrike'), 'strike'], [document.getElementById('rallyBtn'), 'rally'], [document.getElementById('troopsBtn'), 'troops']
     ];
 
@@ -1449,7 +1449,12 @@
             ctx.strokeStyle = 'rgba(30,30,30,0.8)'; ctx.lineWidth = 1; const a = frame * 0.9 + rx; ctx.beginPath(); ctx.moveTo(rx - Math.cos(a) * 6, -4); ctx.lineTo(rx + Math.cos(a) * 6, -4); ctx.stroke();
             ctx.fillStyle = '#222'; ctx.fillRect(rx - 1, -5, 2, 3);
         });
-        if (!u.moving && u.fireTimer > UNITS.drone.fireRate - 4) { ctx.fillStyle = '#ff6'; ctx.fillRect(u.dir * 2.5 - 1.5, 5, 3, 3); }
+        if (!u.moving && !u.jammed && u.fireTimer > UNITS.drone.fireRate - 4) { ctx.fillStyle = '#ff6'; ctx.fillRect(u.dir * 2.5 - 1.5, 5, 3, 3); }
+        if (u.jammed) { // static crackle while a jammer is shorting it out
+            ctx.strokeStyle = '#9ff'; ctx.lineWidth = 1; ctx.globalAlpha = 0.5 + 0.5 * Math.random();
+            for (let k = 0; k < 2; k++) { let x = -9 + Math.random() * 4, y = -8 + Math.random() * 4; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 0; j < 3; j++) { x += 3 + Math.random() * 3; y += (Math.random() - 0.5) * 7; ctx.lineTo(x, y); } ctx.stroke(); }
+            ctx.globalAlpha = 1;
+        }
     }
     function drawUnits() {
         sim.units.forEach(u => {
@@ -2073,10 +2078,10 @@
         2: 'ENEMY INFANTRY · VIP AND WOUNDED HOSTAGES',
         3: 'ANTI-AIR GUNS · ENEMY SUPPLY TRUCKS',
         4: 'HEAVY TANKS · ENEMY BUNKERS',
-        5: 'HOMING MISSILE LAUNCHERS - FLARES HELP · ENEMY ROCKET TEAMS',
+        5: 'HOMING MISSILE LAUNCHERS - FLARES HELP · ENEMY ROCKET TEAMS - REACTIVE ARMOR (Y) HELPS',
         6: 'ENEMY AA BUNKERS · BIGGER GARRISONS',
         7: 'COMMAND PHASE: DESTROY THE ENEMY BASE TO TAKE THE SECTOR · BIGGER ARMIES · BUNKERS PAY',
-        8: 'ENEMY DRONES - SHOOT THEM DOWN OR BRING ROCKET TEAMS'
+        8: 'ENEMY DRONES - SHOOT THEM DOWN, BRING ROCKET TEAMS OR BUY A DRONE JAMMER (U)'
     };
     let hudFade = 1;
     function drawHUD() {
@@ -2382,7 +2387,7 @@
     // =====================================================================
     const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', KeyG: 'boost' };
     const BUYKEYS = { Digit1: 'soldier', Numpad1: 'soldier', Digit2: 'tank', Numpad2: 'tank', Digit3: 'gun', Numpad3: 'gun', Digit4: 'armor', Numpad4: 'armor',
-        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'winch' };
+        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'winch', KeyY: 'plating', KeyU: 'jammer' };
     const inPlay = () => screen === 'playing';
     document.addEventListener('keydown', e => {
         Sound.unlock();

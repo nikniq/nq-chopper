@@ -867,3 +867,38 @@ console.log('missile upgrades ok');
     assert.ok(!p.landed);
     console.log('rescue winch ok');
 }
+
+// Reactive armor cuts rocket damage; a drone jammer silences and shorts out nearby enemy drones
+{
+    const hitBy = plated => {
+        const s = Sim.createGame({ mode: 'solo', seed: 5 });
+        const p = s.players[0]; p.credits = 9999;
+        if (plated) { Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'plating' })]); Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'plating' })]); assert.strictEqual(p.upgrades.plating, 2); }
+        s.units = []; p.invuln = 0; p.landed = false; p.x = 1500; p.y = 200; p.vx = p.vy = 0;
+        const hp = p.health;
+        s.shells.push({ team: Sim.AI, x: p.x + p.width / 2, y: p.y + p.height / 2, vx: 0, vy: 0, width: 8, height: 5, dmg: 48, life: 5, kind: 'rpg', tech: true });
+        Sim.step(s, [Sim.EMPTY]);
+        return hp - p.health;
+    };
+    const bare = hitBy(false), plated = hitBy(true);
+    assert.ok(bare >= 40 && plated > 0 && plated < bare * 0.5, 'plating cut rocket damage ' + bare + ' -> ' + plated);
+
+    const s = Sim.createGame({ mode: 'solo', seed: 6 });
+    const p = s.players[0]; p.credits = 9999;
+    Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'jammer' })]);
+    assert.strictEqual(p.upgrades.jammer, 1);
+    const d = { type: 'drone', team: Sim.AI, x: 1500, y: Sim.GROUND_Y - 120, baseY: Sim.GROUND_Y - 120, width: 16, height: 8, health: 45, maxHealth: 45, vx: 0, dir: -1, speed: 0, range: 190, fireTimer: 0, angle: 0, anim: 0, moving: false, ai: true, shots: 0 };
+    s.units.push(d);
+    let jammed = false, fired = 0;
+    for (let i = 0; i < 1200 && s.units.includes(d); i++) {
+        p.x = 1560; p.y = Sim.GROUND_Y - 160; p.vx = p.vy = 0; p.landed = false; p.invuln = 99;
+        const n = s.shells.filter(b => b.team === Sim.AI).length;
+        Sim.step(s, [Sim.EMPTY]);
+        jammed = jammed || d.jammed;
+        if (s.shells.filter(b => b.team === Sim.AI).length > n) fired++;
+    }
+    assert.ok(jammed, 'drone was jammed');
+    assert.strictEqual(fired, 0, 'jammed drone never fired');
+    assert.ok(!s.units.includes(d), 'jammer shorted the drone out');
+    console.log('reactive armor and jammer ok');
+}

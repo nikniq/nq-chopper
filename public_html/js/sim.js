@@ -72,6 +72,8 @@
         bay: { name: 'BOMB BAY', costs: [200, 350, 500], bonus: 2 },          // bomb capacity
         repair: { name: 'AUTO-REPAIR', costs: [250, 400, 600], every: [0, 120, 60, 30] }, // hull per N frames
         winch: { name: 'RESCUE WINCH', costs: [250, 400], reach: [0, 70, 130] },     // hover low to winch hostages aboard
+        plating: { name: 'REACTIVE ARMOR', costs: [200, 350], cut: [0, 0.35, 0.6] },  // less damage from rockets and drone fire
+        jammer: { name: 'DRONE JAMMER', costs: [300, 450], range: [0, 220, 360] },   // hostile drones in range can't fire and short out
         // Troop tech tree: TRAINING -> ROCKET TEAMS -> DRONE CORPS
         training: { name: 'TRAINING', costs: [150, 300], bonus: 0.25 },                 // +25% troop health and damage per level
         rockets: { name: 'ROCKET TEAMS', costs: [250], requires: 'training' },          // unlocks rocket-launcher infantry
@@ -89,7 +91,7 @@
     // Threat multiplier: waves get tougher on a curve, not just by adding a tank
     const threat = s => 1 + Math.max(0, s.wave - 1) * 0.18 + Math.max(0, s.wave - 5) * 0.07;
     // Only accept known shop codes (inputs come from the network in online play)
-    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'training', 'rockets', 'drones', 'rpg', 'drone'].concat(FORT_CODES);
+    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'plating', 'jammer', 'training', 'rockets', 'drones', 'rpg', 'drone'].concat(FORT_CODES);
     const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
     // ---------------------------------------------------------------------
@@ -132,7 +134,7 @@
         return { id, team: id, side, name: name || ('P' + (id + 1)), x: 60, y: 200, width: 60, height: 24, vx: 0, vy: 0, dir: side,
             speed: 3.4, carrying: 0, maxHealth: 100, health: 100, bombs: MAX_BOMBS, maxBombs: MAX_BOMBS, invuln: 0, landed: false, fireCooldown: 0, tilt: 0, spin: 0,
             alive: true, respawn: 0, deaths: 0, score: 0, credits: 0, rescued: 0, lost: 0,
-            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, training: 0, rockets: 0, drones: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
+            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, plating: 0, jammer: 0, training: 0, rockets: 0, drones: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
             // Per-run combat ledger for the debrief (integers only; gameplay never reads it)
             stats: { tanks: 0, aa: 0, soldiers: 0, helis: 0, bosses: 0, fullLoads: 0, perfectWaves: 0, maxCombo: 0, strikes: 0, troopsDropped: 0, unitsBought: 0, balloons: 0, dmgTaken: 0 } };
     }
@@ -792,10 +794,15 @@
         }
         return null;
     }
+    // Reactive armor: rockets and drone fire do less damage to a plated chopper
+    function techDamage(c, dmg) { const lvl = (c.upgrades && c.upgrades.plating) || 0; return lvl ? Math.round(dmg * (1 - UPGRADES.plating.cut[lvl])) : dmg; }
+    // Drone jammer: a hostile chopper with a jammer nearby stops a drone firing and slowly shorts it out
+    function jammedBy(s, u) { return s.players.find(p => p.alive && p.upgrades.jammer && hostile(s, p.team, u.team) && Math.abs(cx(p) - cx(u)) < UPGRADES.jammer.range[p.upgrades.jammer] && Math.abs(cy(p) - u.y) < 200) || null; }
     function fireAt(s, u, target) {
         const n0 = s.shells.length;
         fireShot(s, u, target);
         if (!u.ai) for (let k = n0; k < s.shells.length; k++) s.shells[k].src = u;
+        if (u.type === 'rpg' || u.type === 'drone') for (let k = n0; k < s.shells.length; k++) s.shells[k].tech = true;
     }
     function fireShot(s, u, target) {
         const def = UNITS[u.type], ux = cx(u);
@@ -899,6 +906,12 @@
                 }
             }
             u.fireTimer--;
+            const jam = u.type === 'drone' ? jammedBy(s, u) : null;
+            u.jammed = !!jam;
+            if (jam) {
+                u.fireTimer = Math.max(u.fireTimer, 20);
+                if (s.frame % 30 === 0) { damageUnit(s, i, 2, { player: jam, direct: false }, 'JAMMED'); if (s.units[i] !== u) continue; }
+            }
             if (target && target.kind !== 'coax' && u.fireTimer <= 0) {
                 fireAt(s, u, target);
                 if (u.type === 'aa') u.fireTimer = (u.sam ? 2.5 : 1) * Math.max(40, AA.fireRate - s.wave * 4) + rand(s, 0, 20);
@@ -1442,7 +1455,7 @@
             if (b.y >= GROUND_Y) { gone = true; parts(s, b.x, GROUND_Y, 3, { speed: 1, colors: ['#a86'], size: 2, life: 15, up: 1 }); }
             const box = { x: b.x - b.width / 2, y: b.y - b.height / 2, width: b.width, height: b.height };
             if (!gone) for (const c of choppers(s)) {
-                if (hostile(s, c.team, b.team) && overlap(c, box)) { damageChopper(s, c, b.dmg, owner); gone = true; break; }
+                if (hostile(s, c.team, b.team) && overlap(c, box)) { damageChopper(s, c, b.tech ? techDamage(c, b.dmg) : b.dmg, owner); gone = true; break; }
             }
             if (!gone && b.kind !== 'aam') for (let j = s.units.length - 1; j >= 0; j--) {
                 const u = s.units[j];
@@ -1558,7 +1571,7 @@
         const STATUS = ['playing', 'dying', 'waveclear', 'over'], HSTATE = ['waiting', 'running', 'aboard', 'saved', 'dead'], TYPES = ['soldier', 'tank', 'aa'];
         mix(s.wave); mix(STATUS.indexOf(s.status)); mix(s.statusTimer); mix(s.waveRescued); mix(s.waveLost); mix(s.aiThink); mix(s.convoyTimer); mix(s.supplyTimer); s.huts.forEach(h => mix(h.mortarTimer || 0)); mix(s.hostageTimer);
         const a = s.ai; mix(a.x); mix(a.y); mix(a.health); mix(a.alive ? 1 : 0); mix(a.respawn); mix(a.boss ? 1 : 0); mix(a.mode); mix(a.modeTimer);
-        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
+        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.plating || 0); mix(p.upgrades.jammer || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
         s.hostages.forEach(o => { mix(o.x); mix(HSTATE.indexOf(o.state)); mix(o.carrier); mix(o.blocked); mix(o.bleed); mix(o.vip ? 1 : 0); });
         s.units.forEach(u => { mix(u.y); mix(u.team); mix(TYPES.indexOf(u.type)); });
         s.bombs.forEach(b => { mix(b.x); mix(b.y); });

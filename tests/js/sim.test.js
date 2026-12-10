@@ -659,7 +659,8 @@ console.log('bunker wave bonus ok');
     Sim.step(g, [inp({})]);
     assert.ok(g.wave === Sim.COMMAND_WAVE && g.status === 'playing' && Sim.commandPhase(g), 'entered the command phase');
     assert.strictEqual(g.huts.length, 3, 'three hostage groups in the command phase');
-    assert.strictEqual(Sim.allyCap(g), Sim.MAX_ALLIES + 3, 'army cap grows');
+    assert.ok(Sim.allyCap(g) >= Sim.MAX_ALLIES + 3, 'army cap grows');
+    assert.strictEqual(Sim.allyCap(g), Math.max(Sim.MAX_ALLIES + 3, Sim.aiQuota(g).total), 'army cap matches the enemy quota');
     const pl = g.players[0];
     g.hostages[0].state = 'aboard'; g.hostages[0].carrier = 0; pl.carrying = 1;
     const before = pl.rescued;
@@ -901,4 +902,28 @@ console.log('missile upgrades ok');
     assert.strictEqual(fired, 0, 'jammed drone never fired');
     assert.ok(!s.units.includes(d), 'jammer shorted the drone out');
     console.log('reactive armor and jammer ok');
+}
+
+// Troop cap tracks the computer's quota; medics heal troops; heavy armour toughens tanks (new and fielded)
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 8 });
+    [1, 4, 7, 10, 14].forEach(w => { s.wave = w; assert.ok(Sim.allyCap(s) >= Sim.aiQuota(s).total, 'wave ' + w + ' cap ' + Sim.allyCap(s) + ' >= enemy ' + Sim.aiQuota(s).total); });
+    s.wave = 1;
+    const p = s.players[0]; p.credits = 99999;
+    const buy = code => Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: code })]);
+    buy('medics'); assert.strictEqual(p.upgrades.medics, 0, 'medics need training first');
+    buy('training'); buy('medics'); assert.strictEqual(p.upgrades.medics, 1);
+    buy('tank');
+    const t = s.units.find(u => u.team === 0 && u.type === 'tank');
+    const before = t.maxHealth;
+    buy('heavy'); assert.strictEqual(p.upgrades.heavy, 1);
+    assert.ok(t.maxHealth > before * 1.2, 'fielded tank armoured ' + before + ' -> ' + t.maxHealth);
+    buy('tank');
+    const t2 = s.units.filter(u => u.team === 0 && u.type === 'tank')[1];
+    assert.ok(t2 && t2.maxHealth === t.maxHealth && t2.range === t.range, 'new tank gets heavy armour');
+    t.health = 10;
+    for (let i = 0; i < 300; i++) Sim.step(s, [Sim.EMPTY]);
+    assert.ok(!s.units.includes(t) || t.health > 10, 'medics healed the tank');
+    buy('training'); buy('training'); assert.strictEqual(p.upgrades.training, 3, 'training has three levels');
+    console.log('troop upgrades and quota cap ok');
 }

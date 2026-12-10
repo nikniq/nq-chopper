@@ -942,23 +942,30 @@
     // ---------------------------------------------------------------------
     // Troop tech tree: a visual panel over the battlefield (works in fullscreen and on touch)
     // ---------------------------------------------------------------------
-    const TECH_ICONS = { training: '🎖️', rockets: '🚀', drones: '🛸' };
+    const TECH_ICONS = { training: '🎖️', rockets: '🚀', drones: '🛸', medics: '⛑️', heavy: '🛡️' };
+    const TECH_NOTES = { training: 'Boosts soldiers, tanks and all tech units', medics: 'Heals all your ground troops', heavy: 'Upgrades tanks already in the field too' };
     const UNIT_ICONS = { rpg: '🚀', drone: '🛸' };
     const techEl = (() => {
         if (!document.createElement || !canvasWrapper.appendChild) return null;
         const el = document.createElement('div'); el.id = 'techTree'; el.hidden = true;
         el.setAttribute && el.setAttribute('role', 'dialog');
         el.setAttribute && el.setAttribute('aria-label', 'Troop tech tree');
-        let html = '<div class="tt-head"><strong>TROOP TECH TREE</strong><span class="tt-cash"></span><button type="button" class="tt-close" aria-label="Close">✕</button></div><div class="tt-row">';
-        Sim.TECH_TREE.forEach((t, i) => {
-            const def = UPGRADES[t.id];
-            if (i) html += '<div class="tt-link" aria-hidden="true"><span></span></div>';
+        let html = '<div class="tt-head"><strong>TROOP TECH TREE</strong><span class="tt-cash"></span><button type="button" class="tt-close" aria-label="Close">✕</button></div>';
+        const rows = [];
+        Sim.TECH_TREE.forEach(t => { (rows[t.row || 0] = rows[t.row || 0] || []).push(t); });
+        rows.forEach((row, ri) => {
+          html += '<div class="tt-row' + (ri ? ' tt-branch' : '') + '">';
+          row.forEach((t, i) => {
+            const def = UPGRADES[t.id], from = i ? row[i - 1].id : def.requires;
+            if (from) html += '<div class="tt-link" data-from="' + from + '" aria-hidden="true"><span></span></div>';
             html += '<button type="button" class="tt-node" data-tech="' + t.id + '"><span class="tt-icon">' + TECH_ICONS[t.id] + '</span><span class="tt-name">' + def.name + '</span>'
                 + '<span class="tt-pips">' + def.costs.map(() => '<i></i>').join('') + '</span><span class="tt-desc">' + t.desc + '</span>'
-                + (t.unlocks ? '<span class="tt-unlock">Unlocks ' + UNIT_ICONS[t.unlocks] + ' ' + UNITS[t.unlocks].name + ' $' + UNITS[t.unlocks].cost + '</span>' : '<span class="tt-unlock">Boosts soldiers, tanks and all tech units</span>')
+                + (t.unlocks ? '<span class="tt-unlock">Unlocks ' + UNIT_ICONS[t.unlocks] + ' ' + UNITS[t.unlocks].name + ' $' + UNITS[t.unlocks].cost + '</span>' : '<span class="tt-unlock">' + (TECH_NOTES[t.id] || '') + '</span>')
                 + '<span class="tt-state"></span></button>';
+          });
+          html += '</div>';
         });
-        html += '</div><div class="tt-foot">Research left to right · Upgrades last the whole game · Press T to close</div>';
+        html += '<div class="tt-foot">Research left to right · Upgrades last the whole game · Press T to close</div>';
         el.innerHTML = html;
         canvasWrapper.appendChild(el);
         return el;
@@ -984,7 +991,7 @@
             n.disabled = !playing || state !== 'ready';
             n.querySelector('.tt-state').textContent = state === 'done' ? '✓ RESEARCHED' : state === 'locked' ? '🔒 Needs ' + UPGRADES[def.requires].name : (lvl ? 'Level ' + (lvl + 1) + ' · ' : 'Research · ') + '$' + cost;
         });
-        techEl.querySelectorAll('.tt-link').forEach((l, i) => { const prev = Sim.TECH_TREE[i].id; l.classList.toggle('on', !!(p && p.upgrades[prev])); });
+        techEl.querySelectorAll('.tt-link').forEach(l => { l.classList.toggle('on', !!(p && p.upgrades[l.dataset.from])); });
     }
     if (techEl) {
         techEl.addEventListener('click', e => {

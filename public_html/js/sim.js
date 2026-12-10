@@ -22,7 +22,15 @@
     // wave, armies grow, there are fewer hostages, and bunkers matter more.
     const COMMAND_WAVE = 7;
     const commandPhase = s => s.mode !== 'versus' && s.wave >= COMMAND_WAVE;
-    const allyCap = s => MAX_ALLIES + (commandPhase(s) ? Math.min(12, (s.wave - COMMAND_WAVE + 1) * 3) : 0);
+    // The computer's army quota this wave; the player's troop limit matches it so both sides field the same numbers
+    function aiQuota(s) {
+        const tank = commandPhase(s) ? 8 + (s.wave - COMMAND_WAVE) * 2 : Math.round((3 + s.wave * 2) * Math.min(1.6, threat(s)));
+        const soldier = s.wave >= 2 ? Math.min(commandPhase(s) ? 16 : 8, 1 + s.wave) : 0;
+        const rpg = s.wave >= ENEMY_TECH.rpg ? Math.min(4, s.wave - ENEMY_TECH.rpg + 1) : 0;
+        const drone = s.wave >= ENEMY_TECH.drone ? Math.min(4, s.wave - ENEMY_TECH.drone + 1) : 0;
+        return { tank, soldier, rpg, drone, total: tank + soldier + rpg + drone };
+    }
+    const allyCap = s => Math.max(MAX_ALLIES + (commandPhase(s) ? Math.min(12, (s.wave - COMMAND_WAVE + 1) * 3) : 0), s.mode === 'versus' ? 0 : aiQuota(s).total);
     // Veteran troops: in the command phase your units scale with the threat so a ground war is winnable
     const veteran = s => commandPhase(s) ? Math.sqrt(threat(s)) * 1.2 : 1;
     const AI_COMMAND_INCOME = 0.4; // the enemy war chest grows slower once it is a ground war
@@ -75,23 +83,27 @@
         plating: { name: 'REACTIVE ARMOR', costs: [200, 350], cut: [0, 0.35, 0.6] },  // less damage from rockets and drone fire
         jammer: { name: 'DRONE JAMMER', costs: [300, 450], range: [0, 220, 360] },   // hostile drones in range can't fire and short out
         // Troop tech tree: TRAINING -> ROCKET TEAMS -> DRONE CORPS
-        training: { name: 'TRAINING', costs: [150, 300], bonus: 0.25 },                 // +25% troop health and damage per level
+        training: { name: 'TRAINING', costs: [150, 300, 500], bonus: 0.25 },                 // +25% troop health and damage per level
         rockets: { name: 'ROCKET TEAMS', costs: [250], requires: 'training' },          // unlocks rocket-launcher infantry
-        drones: { name: 'DRONE CORPS', costs: [400, 500], requires: 'rockets' }          // unlocks drones; level 2 arms them with missiles
+        drones: { name: 'DRONE CORPS', costs: [400, 500], requires: 'rockets' },          // unlocks drones; level 2 arms them with missiles
+        medics: { name: 'FIELD MEDICS', costs: [200, 350], requires: 'training', every: [0, 60, 30] },  // troops heal 1 hp every N frames
+        heavy: { name: 'HEAVY ARMOUR', costs: [250, 400], requires: 'medics', bonus: 0.3, range: 20 }  // tanks +30% health and +20 range per level
     };
     const PROMOTE = { at: [2, 5, 10], boost: 1.2, names: ['CORPORAL', 'SERGEANT', 'HERO'] };
     const ENEMY_TECH = { rpg: 5, drone: 8 }; // waves the enemy starts fielding each tech unit
     const TECH_TREE = [
-        { id: 'training', unlocks: null, desc: '+25% troop health and damage per level' },
-        { id: 'rockets', unlocks: 'rpg', desc: 'Rocket teams: anti-tank, can hit aircraft' },
-        { id: 'drones', unlocks: 'drone', desc: 'Armed drones; level 2 adds missiles' }
+        { id: 'training', unlocks: null, row: 0, desc: '+25% troop health and damage per level' },
+        { id: 'rockets', unlocks: 'rpg', row: 0, desc: 'Rocket teams: anti-tank, can hit aircraft' },
+        { id: 'drones', unlocks: 'drone', row: 0, desc: 'Armed drones; level 2 adds missiles' },
+        { id: 'medics', unlocks: null, row: 1, desc: 'Troops heal in the field; level 2 heals twice as fast' },
+        { id: 'heavy', unlocks: null, row: 1, desc: 'Tanks +30% health and longer range per level' }
     ];
     const AI = -1; // team id of the computer opponent in solo mode
     const BOOST = { max: 100, drain: 1.1, regen: 0.3, regenDelay: 45, speedMul: 2.1 };
     // Threat multiplier: waves get tougher on a curve, not just by adding a tank
     const threat = s => 1 + Math.max(0, s.wave - 1) * 0.18 + Math.max(0, s.wave - 5) * 0.07;
     // Only accept known shop codes (inputs come from the network in online play)
-    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'plating', 'jammer', 'training', 'rockets', 'drones', 'rpg', 'drone'].concat(FORT_CODES);
+    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'plating', 'jammer', 'training', 'rockets', 'drones', 'medics', 'heavy', 'rpg', 'drone'].concat(FORT_CODES);
     const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
     // ---------------------------------------------------------------------
@@ -134,7 +146,7 @@
         return { id, team: id, side, name: name || ('P' + (id + 1)), x: 60, y: 200, width: 60, height: 24, vx: 0, vy: 0, dir: side,
             speed: 3.4, carrying: 0, maxHealth: 100, health: 100, bombs: MAX_BOMBS, maxBombs: MAX_BOMBS, invuln: 0, landed: false, fireCooldown: 0, tilt: 0, spin: 0,
             alive: true, respawn: 0, deaths: 0, score: 0, credits: 0, rescued: 0, lost: 0,
-            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, plating: 0, jammer: 0, training: 0, rockets: 0, drones: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
+            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, plating: 0, jammer: 0, training: 0, rockets: 0, drones: 0, medics: 0, heavy: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
             // Per-run combat ledger for the debrief (integers only; gameplay never reads it)
             stats: { tanks: 0, aa: 0, soldiers: 0, helis: 0, bosses: 0, fullLoads: 0, perfectWaves: 0, maxCombo: 0, strikes: 0, troopsDropped: 0, unitsBought: 0, balloons: 0, dmgTaken: 0 } };
     }
@@ -347,6 +359,19 @@
             health: hp, maxHealth: hp, range: def.range, fireTimer: rand(s, 10, def.fireRate), angle: 0, anim: 0, moving: true, ai: false,
             shots: 0, armed: type === 'drone' && p.upgrades.drones >= 2 };
     }
+    // Heavy armour: each level adds 30% of the tank's base health and extra gun range
+    function armourTank(u, levels) {
+        const add = Math.round(UNITS.tank.health * (u.vet || 1) * UPGRADES.heavy.bonus * levels);
+        u.maxHealth += add; u.health += add; u.range += UPGRADES.heavy.range * levels; u.heavy = (u.heavy || 0) + levels;
+    }
+    // Field medics: the player's troops slowly heal anywhere on the battlefield
+    function medicTick(s) {
+        s.players.forEach(p => {
+            const lvl = p.upgrades.medics || 0;
+            if (!lvl || s.frame % UPGRADES.medics.every[lvl]) return;
+            s.units.forEach(u => { if (u.team === p.team && !u.ai && u.type !== 'truck' && !u.fixed && u.health < u.maxHealth) u.health = Math.min(u.maxHealth, u.health + 1); });
+        });
+    }
     function buyUnit(s, p, type) {
         const def = has(UNITS, type) ? UNITS[type] : null;
         if (!def || !p.alive) return false;
@@ -367,6 +392,7 @@
         else if (def.tech) unit = makeTech(s, p, type, x, dir);
         else unit = makeSoldier(s, p.team, x, dir);
         if (type === 'soldier' || type === 'tank') { const k = trained(p); unit.health = unit.maxHealth = Math.round(unit.maxHealth * k); unit.vet = (unit.vet || 1) * k; }
+        if (type === 'tank' && p.upgrades.heavy) armourTank(unit, p.upgrades.heavy);
         s.units.push(unit);
         parts(s, x, GROUND_Y - 4, 6, { speed: 1, colors: ['#9c9', '#cfc'], size: 3, life: 25, up: 0.6 });
         text(s, cx(p), p.y - 30, def.name + ' DEPLOYED  -$' + def.cost, '#8f8');
@@ -469,6 +495,7 @@
         if (type === 'flares') p.flares = p.upgrades.flares * def.bonus;
         if (type === 'missiles') p.aam += def.bonus;
         if (type === 'bay') { p.maxBombs += def.bonus; p.bombs += def.bonus; }
+        if (type === 'heavy') s.units.forEach(u => { if (u.team === p.team && u.type === 'tank' && !u.ai) armourTank(u, 1); });
         if (type === 'drones' && p.upgrades.drones >= 2) s.units.forEach(u => { if (u.team === p.team && u.type === 'drone') u.armed = true; });
         parts(s, x, cy(p), 14, { speed: 2.5, colors: ['#8f8', '#fff', '#ff0'], size: 3, life: 30 });
         text(s, x, y, def.name + ' LEVEL ' + p.upgrades[type] + '  -$' + cost, '#8f8', true);
@@ -949,11 +976,11 @@
         const tanks = s.units.filter(u => u.ai && u.type === 'tank').length;
         const soldiers = s.units.filter(u => u.ai && u.type === 'soldier').length
             + s.huts.reduce((n, h) => n + (h.garrison && h.garrison.team === AI ? h.garrison.count : 0), 0);
-        const tankCap = commandPhase(s) ? 8 + (s.wave - COMMAND_WAVE) * 2 : Math.round((3 + s.wave * 2) * Math.min(1.6, threat(s))), soldierCap = s.wave >= 2 ? Math.min(commandPhase(s) ? 16 : 8, 1 + s.wave) : 0;
+        const quota = aiQuota(s), tankCap = quota.tank, soldierCap = quota.soldier;
         // The enemy researches too: rocket teams from wave 5, drones from wave 8
         const rpgs = s.units.filter(u => u.ai && u.type === 'rpg').length, drones = s.units.filter(u => u.ai && u.type === 'drone').length;
-        const techPick = s.wave >= ENEMY_TECH.drone && drones < Math.min(4, s.wave - ENEMY_TECH.drone + 1) && rnd(s) < 0.25 ? 'drone'
-            : s.wave >= ENEMY_TECH.rpg && rpgs < Math.min(4, s.wave - ENEMY_TECH.rpg + 1) && rnd(s) < 0.3 ? 'rpg' : null;
+        const techPick = s.wave >= ENEMY_TECH.drone && drones < quota.drone && rnd(s) < 0.25 ? 'drone'
+            : s.wave >= ENEMY_TECH.rpg && rpgs < quota.rpg && rnd(s) < 0.3 ? 'rpg' : null;
         if (techPick && s.aiCredits >= UNITS[techPick].cost) {
             s.aiCredits -= UNITS[techPick].cost; s.aiSpent += UNITS[techPick].cost;
             const u = makeTech(s, { team: AI, upgrades: {} }, techPick, eb.x - 24, -1);
@@ -1534,7 +1561,7 @@
         if (s.status === 'playing') {
             s.players.forEach((p, i) => updatePlayer(s, p, (inputs && inputs[i]) || EMPTY));
             updateHostages(s);
-            updateUnits(s);
+            updateUnits(s); medicTick(s);
             if (s.mode !== 'versus') updateAiHeli(s);
             updateStrikes(s);
             updateParas(s);
@@ -1571,7 +1598,7 @@
         const STATUS = ['playing', 'dying', 'waveclear', 'over'], HSTATE = ['waiting', 'running', 'aboard', 'saved', 'dead'], TYPES = ['soldier', 'tank', 'aa'];
         mix(s.wave); mix(STATUS.indexOf(s.status)); mix(s.statusTimer); mix(s.waveRescued); mix(s.waveLost); mix(s.aiThink); mix(s.convoyTimer); mix(s.supplyTimer); s.huts.forEach(h => mix(h.mortarTimer || 0)); mix(s.hostageTimer);
         const a = s.ai; mix(a.x); mix(a.y); mix(a.health); mix(a.alive ? 1 : 0); mix(a.respawn); mix(a.boss ? 1 : 0); mix(a.mode); mix(a.modeTimer);
-        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.plating || 0); mix(p.upgrades.jammer || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
+        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.plating || 0); mix(p.upgrades.jammer || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.upgrades.medics || 0); mix(p.upgrades.heavy || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
         s.hostages.forEach(o => { mix(o.x); mix(HSTATE.indexOf(o.state)); mix(o.carrier); mix(o.blocked); mix(o.bleed); mix(o.vip ? 1 : 0); });
         s.units.forEach(u => { mix(u.y); mix(u.team); mix(TYPES.indexOf(u.type)); });
         s.bombs.forEach(b => { mix(b.x); mix(b.y); });
@@ -1579,5 +1606,5 @@
         return h >>> 0;
     }
 
-    return { PROMOTE, createGame, step, hash, threat, upgradeCost, UNITS, UPGRADES, TECH_TREE, ENEMY_TECH, PICKUPS, BOSS_EVERY, HUT_HP, AAM, BARRAGE, WOUND_FRAMES, AIRSTRIKE, AA, BOOST, COAX, HOSTAGE_ESCAPE, BASE_SAFE, BUY_CODES, aamMax, SUPPLY, CONVOY, MORTAR, FIELD_HOSPITAL, FORT, FORT_CODES, MAX_TROOPS, LOAD_RANGE, WORLD_WIDTH, GROUND_Y, MAX_CARRY, MAX_BOMBS, MAX_ALLIES, GARRISON_CAP, COMMAND_WAVE, TERRITORY, allyCap, commandPhase, AI, EMPTY };
+    return { PROMOTE, aiQuota, createGame, step, hash, threat, upgradeCost, UNITS, UPGRADES, TECH_TREE, ENEMY_TECH, PICKUPS, BOSS_EVERY, HUT_HP, AAM, BARRAGE, WOUND_FRAMES, AIRSTRIKE, AA, BOOST, COAX, HOSTAGE_ESCAPE, BASE_SAFE, BUY_CODES, aamMax, SUPPLY, CONVOY, MORTAR, FIELD_HOSPITAL, FORT, FORT_CODES, MAX_TROOPS, LOAD_RANGE, WORLD_WIDTH, GROUND_Y, MAX_CARRY, MAX_BOMBS, MAX_ALLIES, GARRISON_CAP, COMMAND_WAVE, TERRITORY, allyCap, commandPhase, AI, EMPTY };
 });

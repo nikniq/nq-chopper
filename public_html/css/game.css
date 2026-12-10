@@ -163,3 +163,10 @@ body > .topbar { position: relative; }
 .tt-node.done .tt-state { color: #3fbf6a; } .tt-node.locked .tt-state { color: #f99; }
 .tt-foot { margin-top: 8px; font-size: 0.72rem; color: #8a93a6; text-align: center; }
 @media (max-width: 560px), (max-height: 420px) { .tt-desc { display: none; } .tt-icon { font-size: 20px; } .tt-node { padding: 6px 4px; } #techTree { padding: 8px; } .tt-link { flex-basis: 12px; } }
+
+/* Second tech branch (support) hangs off TRAINING */
+.tt-row + .tt-row { margin-top: 10px; }
+.tt-branch { padding-left: 0; }
+.tt-branch > .tt-link:first-child { flex-basis: 34px; }
+.tt-branch > .tt-link:first-child span { border-radius: 0 0 0 6px; }
+.tt-branch > .tt-node { flex: 0 1 calc((100% - 52px) / 3); }

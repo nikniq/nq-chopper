@@ -942,8 +942,8 @@
     // ---------------------------------------------------------------------
     // Troop tech tree: a visual panel over the battlefield (works in fullscreen and on touch)
     // ---------------------------------------------------------------------
-    const TECH_ICONS = { training: '🎖️', rockets: '🚀', drones: '🛸', medics: '⛑️', heavy: '🛡️' };
-    const TECH_NOTES = { training: 'Boosts soldiers, tanks and all tech units', medics: 'Heals all your ground troops', heavy: 'Upgrades tanks already in the field too' };
+    const TECH_ICONS = { training: '🎖️', rockets: '🚀', drones: '🛸', medics: '⛑️', heavy: '🛡️', logistics: '📦', reserves: '🪖' };
+    const TECH_NOTES = { training: 'Boosts soldiers, tanks and all tech units', medics: 'Heals all your ground troops', heavy: 'Upgrades tanks already in the field too', logistics: 'Cheaper soldiers, tanks, rockets and drones', reserves: 'Free troops while under the troop limit' };
     const UNIT_ICONS = { rpg: '🚀', drone: '🛸' };
     const techEl = (() => {
         if (!document.createElement || !canvasWrapper.appendChild) return null;
@@ -958,14 +958,14 @@
           row.forEach((t, i) => {
             const def = UPGRADES[t.id], from = i ? row[i - 1].id : def.requires;
             if (from) html += '<div class="tt-link" data-from="' + from + '" aria-hidden="true"><span></span></div>';
-            html += '<button type="button" class="tt-node" data-tech="' + t.id + '"><span class="tt-icon">' + TECH_ICONS[t.id] + '</span><span class="tt-name">' + def.name + '</span>'
+            html += '<button type="button" class="tt-node" data-tech="' + t.id + '" title="' + (TECH_NOTES[t.id] || '') + '"><kbd class="tt-key">' + (Sim.TECH_TREE.indexOf(t) + 1) + '</kbd><span class="tt-icon">' + TECH_ICONS[t.id] + '</span><span class="tt-name">' + def.name + '</span>'
                 + '<span class="tt-pips">' + def.costs.map(() => '<i></i>').join('') + '</span><span class="tt-desc">' + t.desc + '</span>'
-                + (t.unlocks ? '<span class="tt-unlock">Unlocks ' + UNIT_ICONS[t.unlocks] + ' ' + UNITS[t.unlocks].name + ' $' + UNITS[t.unlocks].cost + '</span>' : '<span class="tt-unlock">' + (TECH_NOTES[t.id] || '') + '</span>')
+                + (t.unlocks ? '<span class="tt-unlock">Unlocks ' + UNIT_ICONS[t.unlocks] + ' ' + UNITS[t.unlocks].name + '</span>' : '')
                 + '<span class="tt-state"></span></button>';
           });
           html += '</div>';
         });
-        html += '<div class="tt-foot">Research left to right · Upgrades last the whole game · Press T to close</div>';
+        html += '<div class="tt-intel"></div><div class="tt-foot">Click or press 1-' + Sim.TECH_TREE.length + ' to research · Upgrades last the whole game · Press T to close</div>';
         el.innerHTML = html;
         canvasWrapper.appendChild(el);
         return el;
@@ -991,6 +991,12 @@
             n.disabled = !playing || state !== 'ready';
             n.querySelector('.tt-state').textContent = state === 'done' ? '✓ RESEARCHED' : state === 'locked' ? '🔒 Needs ' + UPGRADES[def.requires].name : (lvl ? 'Level ' + (lvl + 1) + ' · ' : 'Research · ') + '$' + cost;
         });
+        const intel = techEl.querySelector('.tt-intel');
+        if (intel && sim) {
+            const w = sim.wave, q = Sim.aiQuota(sim), E = Sim.ENEMY_TECH;
+            const txt = 'ENEMY INTEL · Wave ' + w + ' army ' + q.total + ' (your limit ' + Sim.allyCap(sim) + ') · Rocket teams ' + (w >= E.rpg ? 'ACTIVE' : 'from wave ' + E.rpg) + ' · Drones ' + (w >= E.drone ? 'ACTIVE' : 'from wave ' + E.drone);
+            if (intel.textContent !== txt) intel.textContent = txt;
+        }
         techEl.querySelectorAll('.tt-link').forEach(l => { l.classList.toggle('on', !!(p && p.upgrades[l.dataset.from])); });
     }
     if (techEl) {
@@ -1033,7 +1039,9 @@
             if (UNITS[type]) {
                 const locked = UNITS[type].tech && !(p && p.upgrades[UNITS[type].tech]);
                 btn.hidden = !!locked;
-                btn.disabled = locked || !playing || p.credits < UNITS[type].cost || sim.units.filter(u => u.team === p.team).length >= Sim.allyCap(sim);
+                const uc = Sim.unitCost(p, type), pr = btn.querySelector && btn.querySelector('.price');
+                if (pr && pr.textContent !== '$' + uc) pr.textContent = '$' + uc;
+                btn.disabled = locked || !playing || p.credits < uc || sim.units.filter(u => u.team === p.team).length >= Sim.allyCap(sim);
             } else if (type === 'strike') {
                 const cd = p ? p.strikeCooldown : 0;
                 btn.disabled = !playing || cd > 0 || p.credits < Sim.AIRSTRIKE.cost;
@@ -2394,7 +2402,7 @@
     // =====================================================================
     const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', KeyG: 'boost' };
     const BUYKEYS = { Digit1: 'soldier', Numpad1: 'soldier', Digit2: 'tank', Numpad2: 'tank', Digit3: 'gun', Numpad3: 'gun', Digit4: 'armor', Numpad4: 'armor',
-        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'winch', KeyY: 'plating', KeyU: 'jammer' };
+        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'strike', KeyL: 'winch', KeyY: 'plating', KeyU: 'jammer' };
     const inPlay = () => screen === 'playing';
     document.addEventListener('keydown', e => {
         Sound.unlock();
@@ -2404,7 +2412,9 @@
         if (e.repeat) return;
         if (e.code === 'Space' || e.code === 'Enter') { if (!inPlay()) primaryAction(); }
         if (e.code === 'KeyB' && inPlay()) queueBomb();
-        if (BUYKEYS[e.code] && inPlay()) queueBuy(BUYKEYS[e.code]);
+        const techKey = techOpen && /^(Digit|Numpad)[1-9]$/.test(e.code) ? Sim.TECH_TREE[+e.code.slice(-1) - 1] : undefined;
+        if (techOpen && /^(Digit|Numpad)[1-9]$/.test(e.code)) { if (techKey && inPlay()) { queueBuy(techKey.id); buzz(20); } }
+        else if (BUYKEYS[e.code] && inPlay()) queueBuy(BUYKEYS[e.code]);
         if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
         if (e.code === 'KeyM') toggleMute();
         if (e.code === 'KeyX' && !e.repeat) toggleFullscreen();

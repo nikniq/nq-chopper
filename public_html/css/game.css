@@ -170,3 +170,9 @@ body > .topbar { position: relative; }
 .tt-branch > .tt-link:first-child { flex-basis: 34px; }
 .tt-branch > .tt-link:first-child span { border-radius: 0 0 0 6px; }
 .tt-branch > .tt-node { flex: 0 1 calc((100% - 52px) / 3); }
+#techTree { max-height: 96%; overflow-y: auto; }
+.tt-node { position: relative; }
+.tt-key { position: absolute; top: 6px; left: 8px; font: 700 0.7rem/1 inherit; color: #ffffffaa; background: #ffffff14; border: 1px solid #ffffff30; border-radius: 4px; padding: 2px 5px; }
+.tt-intel { margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: #3a141466; border: 1px solid #ff666644; color: #ffb3b3; font-size: 0.78rem; letter-spacing: 0.5px; text-align: center; }
+@media (max-width: 560px), (max-height: 420px) { .tt-key { display: none; } .tt-intel { font-size: 0.68rem; margin-top: 6px; padding: 4px 6px; } }
+.tt-node { padding: 6px 8px; gap: 2px; } .tt-icon { font-size: 22px; } .tt-row + .tt-row { margin-top: 6px; } .tt-desc { font-size: 0.75rem; }

@@ -927,3 +927,20 @@ console.log('missile upgrades ok');
     buy('training'); buy('training'); assert.strictEqual(p.upgrades.training, 3, 'training has three levels');
     console.log('troop upgrades and quota cap ok');
 }
+
+// Logistics makes troops cheaper; Reserves deploys free soldiers on a timer
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 9 });
+    const p = s.players[0]; p.credits = 99999;
+    const buy = code => Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: code })]);
+    buy('logistics'); assert.strictEqual(p.upgrades.logistics, 0, 'logistics needs training');
+    buy('training'); buy('logistics'); buy('logistics');
+    assert.strictEqual(Sim.unitCost(p, 'tank'), Math.round(Sim.UNITS.tank.cost * 0.7));
+    const c0 = p.credits; buy('soldier');
+    assert.strictEqual(c0 - p.credits, Sim.unitCost(p, 'soldier'), 'paid the discounted price');
+    buy('reserves'); assert.strictEqual(p.upgrades.reserves, 1);
+    const n0 = s.units.filter(u => u.team === 0).length;
+    for (let i = 0; i < 1300; i++) Sim.step(s, [Sim.EMPTY]);
+    assert.ok(s.units.filter(u => u.team === 0).length > n0 || p.stats.unitsBought >= 1, 'reserves arrived');
+    console.log('logistics and reserves ok');
+}

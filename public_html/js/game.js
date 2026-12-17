@@ -945,12 +945,22 @@
     const TECH_ICONS = { training: '🎖️', rockets: '🚀', drones: '🛸', medics: '⛑️', heavy: '🛡️', logistics: '📦', reserves: '🪖' };
     const TECH_NOTES = { training: 'Boosts soldiers, tanks and all tech units', medics: 'Heals all your ground troops', heavy: 'Upgrades tanks already in the field too', logistics: 'Cheaper soldiers, tanks, rockets and drones', reserves: 'Free troops while under the troop limit' };
     const UNIT_ICONS = { rpg: '🚀', drone: '🛸' };
+    // Chopper upgrades, grouped by role, for the CHOPPER tab
+    const CHOPPER_TREE = [
+        { label: 'WEAPONS', items: [['gun', '🔫', 'Faster, harder-hitting machine gun'], ['missiles', '🎯', '+2 missiles in the rack per level'], ['warhead', '💥', 'Missiles hit harder with new effects']] },
+        { label: 'DEFENCE', items: [['armor', '🛡️', '+40 hull per level'], ['flares', '🎆', 'Decoys homing missiles'], ['plating', '🧱', 'Less damage from rockets and drones'], ['repair', '🔧', 'Hull repairs itself in flight']] },
+        { label: 'UTILITY', items: [['engine', '⚙️', 'Higher top speed'], ['bay', '💣', '+2 bombs per level'], ['winch', '🪝', 'Hover low to winch hostages aboard'], ['jammer', '📡', 'Silences and shorts out enemy drones']] }
+    ];
+    const CHOPPER_IDS = CHOPPER_TREE.reduce((a, g) => a.concat(g.items.map(i => i[0])), []);
+    let techTab = 'troops';
+    const tabIds = () => techTab === 'troops' ? Sim.TECH_TREE.map(t => t.id) : CHOPPER_IDS;
+    const keyLabel = i => i < 9 ? String(i + 1) : i === 9 ? '0' : '';
     const techEl = (() => {
         if (!document.createElement || !canvasWrapper.appendChild) return null;
         const el = document.createElement('div'); el.id = 'techTree'; el.hidden = true;
         el.setAttribute && el.setAttribute('role', 'dialog');
         el.setAttribute && el.setAttribute('aria-label', 'Troop tech tree');
-        let html = '<div class="tt-head"><strong>TROOP TECH TREE</strong><span class="tt-cash"></span><button type="button" class="tt-close" aria-label="Close">✕</button></div>';
+        let html = '<div class="tt-head"><strong>TECH TREE</strong><div class="tt-tabs" role="tablist"><button type="button" class="tt-tab on" data-tab="troops" role="tab">🪖 Troops</button><button type="button" class="tt-tab" data-tab="chopper" role="tab">🚁 Chopper</button></div><span class="tt-cash"></span><button type="button" class="tt-close" aria-label="Close">✕</button></div><div class="tt-pane" data-pane="troops">';
         const rows = [];
         Sim.TECH_TREE.forEach(t => { (rows[t.row || 0] = rows[t.row || 0] || []).push(t); });
         rows.forEach((row, ri) => {
@@ -965,7 +975,18 @@
           });
           html += '</div>';
         });
-        html += '<div class="tt-intel"></div><div class="tt-foot">Click or press 1-' + Sim.TECH_TREE.length + ' to research · Upgrades last the whole game · Press T to close</div>';
+        html += '<div class="tt-intel"></div></div><div class="tt-pane" data-pane="chopper" hidden>';
+        let ci = 0;
+        CHOPPER_TREE.forEach(g => {
+            html += '<div class="tt-group"><span class="tt-glabel">' + g.label + '</span><div class="tt-grid">';
+            g.items.forEach(([id, icon, desc]) => {
+                const def = UPGRADES[id], k = keyLabel(ci++);
+                html += '<button type="button" class="tt-node tt-mini" data-tech="' + id + '" title="' + desc + '">' + (k ? '<kbd class="tt-key">' + k + '</kbd>' : '') + '<span class="tt-icon">' + icon + '</span><span class="tt-name">' + def.name + '</span>'
+                    + '<span class="tt-pips">' + def.costs.map((c, l) => '<i' + (def.perks && def.perks[l + 1] ? ' class="perk" title="Level ' + (l + 1) + ': ' + def.perks[l + 1] + '"' : '') + '></i>').join('') + '</span><span class="tt-desc">' + desc + '</span><span class="tt-perk"></span><span class="tt-state"></span></button>';
+            });
+            html += '</div></div>';
+        });
+        html += '</div><div class="tt-foot">Click or press the number to buy · Q switches tabs · Upgrades last the whole game · T closes</div>';
         el.innerHTML = html;
         canvasWrapper.appendChild(el);
         return el;
@@ -979,17 +1000,26 @@
         if (techOpen) updateTechTree(local(), screen === 'playing');
         else if (canvas.focus) try { canvas.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
+    function setTechTab(tab) {
+        techTab = tab === 'chopper' ? 'chopper' : 'troops';
+        if (!techEl || !techEl.querySelectorAll) return;
+        techEl.querySelectorAll('.tt-tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === techTab); b.setAttribute && b.setAttribute('aria-selected', b.dataset.tab === techTab ? 'true' : 'false'); });
+        techEl.querySelectorAll('.tt-pane').forEach(pn => { pn.hidden = pn.dataset.pane !== techTab; });
+        updateTechTree(local(), screen === 'playing');
+    }
     function updateTechTree(p, playing) {
         if (!techEl || !techOpen || !techEl.querySelectorAll) return;
         const cash = techEl.querySelector('.tt-cash'); if (cash) cash.textContent = '$' + (p ? p.credits : 0);
         techEl.querySelectorAll('.tt-node').forEach(n => {
             const id = n.dataset.tech, def = UPGRADES[id], lvl = p ? p.upgrades[id] || 0 : 0, max = def.costs.length;
             const cost = p ? Sim.upgradeCost(p, id) : def.costs[0], locked = def.requires && !(p && p.upgrades[def.requires]);
-            n.querySelectorAll('.tt-pips i').forEach((pip, k) => pip.className = k < lvl ? 'on' : '');
+            n.querySelectorAll('.tt-pips i').forEach((pip, k) => pip.className = (k < lvl ? 'on' : '') + (def.perks && def.perks[k + 1] ? ' perk' : ''));
             const state = lvl >= max ? 'done' : locked ? 'locked' : p && p.credits >= cost ? 'ready' : 'poor';
-            n.className = 'tt-node ' + state;
+            n.className = 'tt-node ' + state + (CHOPPER_IDS.includes(id) ? ' tt-mini' : '');
+            const pk = n.querySelector('.tt-perk');
+            if (pk) { const next = lvl < max && def.perks && def.perks[lvl + 1], txt = next ? '★ Next: ' + next : ''; if (pk.textContent !== txt) pk.textContent = txt; }
             n.disabled = !playing || state !== 'ready';
-            n.querySelector('.tt-state').textContent = state === 'done' ? '✓ RESEARCHED' : state === 'locked' ? '🔒 Needs ' + UPGRADES[def.requires].name : (lvl ? 'Level ' + (lvl + 1) + ' · ' : 'Research · ') + '$' + cost;
+            n.querySelector('.tt-state').textContent = state === 'done' ? (CHOPPER_IDS.includes(id) ? '✓ MAXED' : '✓ RESEARCHED') : state === 'locked' ? '🔒 Needs ' + UPGRADES[def.requires].name : (lvl ? 'Level ' + (lvl + 1) + ' · ' : CHOPPER_IDS.includes(id) ? 'Buy · ' : 'Research · ') + '$' + cost;
         });
         const intel = techEl.querySelector('.tt-intel');
         if (intel && sim) {
@@ -1003,6 +1033,8 @@
         techEl.addEventListener('click', e => {
             const t = e.target.closest ? e.target.closest('.tt-node') : null;
             if (t && !t.disabled && inPlay()) { queueBuy(t.dataset.tech); buzz(20); }
+            const tab = e.target.closest ? e.target.closest('.tt-tab') : null;
+            if (tab) setTechTab(tab.dataset.tab);
             if (e.target.closest && e.target.closest('.tt-close')) setTechOpen(false);
         });
     }
@@ -2414,8 +2446,9 @@
         if (e.repeat) return;
         if (e.code === 'Space' || e.code === 'Enter') { if (!inPlay()) primaryAction(); }
         if (e.code === 'KeyB' && inPlay()) queueBomb();
-        const techKey = techOpen && /^(Digit|Numpad)[1-9]$/.test(e.code) ? Sim.TECH_TREE[+e.code.slice(-1) - 1] : undefined;
-        if (techOpen && /^(Digit|Numpad)[1-9]$/.test(e.code)) { if (techKey && inPlay()) { queueBuy(techKey.id); buzz(20); } }
+        const digit = techOpen && /^(Digit|Numpad)[0-9]$/.test(e.code) ? +e.code.slice(-1) : -1;
+        if (techOpen && e.code === 'KeyQ') setTechTab(techTab === 'troops' ? 'chopper' : 'troops');
+        if (digit >= 0) { const id = tabIds()[digit === 0 ? 9 : digit - 1]; if (id && inPlay()) { queueBuy(id); buzz(20); } }
         else if (BUYKEYS[e.code] && inPlay()) queueBuy(BUYKEYS[e.code]);
         if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
         if (e.code === 'KeyM') toggleMute();
@@ -2667,7 +2700,7 @@
                 if (hash.indexOf('tech') > 0) { // tech tree units: rocket teams and drones
                     const q = sim.players[0]; q.credits = 5000; Object.assign(q.upgrades, { training: 1, rockets: 1, drones: 2 });
                     ['rpg', 'drone', 'rpg', 'drone'].forEach((c, i) => setTimeout(() => queueBuy(c), 350 + i * 150));
-                    if (hash.indexOf('tree') > 0) setTimeout(() => { q.upgrades.drones = 1; q.credits = 700; setTechOpen(true); if (hash.indexOf('closed') > 0) setTimeout(() => setTechOpen(false), 300); }, 1200);
+                    if (hash.indexOf('tree') > 0) setTimeout(() => { q.upgrades.drones = 1; q.credits = 700; setTechOpen(true); if (hash.indexOf('chopper') > 0) { Object.assign(q.upgrades, { gun: 3, armor: 1, missiles: 4, warhead: 1, flares: 2 }); setTechTab('chopper'); } if (hash.indexOf('closed') > 0) setTimeout(() => setTechOpen(false), 300); }, 1200);
                 }
                 if (hash.indexOf('troops') > 0) { // a squad facing an enemy squad, for checking unit art
                     [1200, 1500, 1800, 2100].forEach(t => setTimeout(() => queueBuy('soldier'), t));

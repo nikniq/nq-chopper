@@ -63,7 +63,7 @@
     function announce(text) { if (announcer && text !== lastAnnounced) { lastAnnounced = text; announcer.textContent = text; } }
     const shopButtons = [
         [document.getElementById('buySoldier'), 'soldier'], [document.getElementById('buyTank'), 'tank'], [document.getElementById('buyRpg'), 'rpg'], [document.getElementById('buyDrone'), 'drone'],
-        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'], [document.getElementById('buyWinch'), 'winch'], [document.getElementById('buyPlating'), 'plating'], [document.getElementById('buyJammer'), 'jammer'],
+        [document.getElementById('buyGun'), 'gun'], [document.getElementById('buyArmor'), 'armor'], [document.getElementById('buyEngine'), 'engine'], [document.getElementById('buyBay'), 'bay'], [document.getElementById('buyRepair'), 'repair'], [document.getElementById('buyFlares'), 'flares'], [document.getElementById('buyMissiles'), 'missiles'], [document.getElementById('buyWinch'), 'winch'], [document.getElementById('buyWarhead'), 'warhead'], [document.getElementById('buyPlating'), 'plating'], [document.getElementById('buyJammer'), 'jammer'],
         [document.getElementById('buyStrike'), 'strike'], [document.getElementById('rallyBtn'), 'rally'], [document.getElementById('troopsBtn'), 'troops']
     ];
 
@@ -1056,7 +1056,9 @@
             } else {
                 const cost = p ? Sim.upgradeCost(p, type) : UPGRADES[type].costs[0], lvl = p ? p.upgrades[type] : 0;
                 btn.disabled = !playing || cost === null || p.credits < cost;
-                btn.querySelector('.price').textContent = cost === null ? 'MAX' : '$' + cost;
+                const nextPerk = cost !== null && UPGRADES[type].perks && UPGRADES[type].perks[lvl + 1];
+                btn.querySelector('.price').textContent = cost === null ? 'MAX' : '$' + cost + (nextPerk ? ' ★' : '');
+                if (btn.dataset && btn.dataset.perk !== (nextPerk || '')) { btn.dataset.perk = nextPerk || ''; if (btn.setAttribute) btn.setAttribute('aria-description', nextPerk ? 'Next level adds ' + nextPerk : ''); btn.title = (btn.dataset.base || (btn.dataset.base = btn.title || '')) + (nextPerk ? (btn.dataset.base ? ' · ' : '') + '★ Next level adds ' + nextPerk : ''); }
                 btn.querySelector('.lvl').textContent = lvl ? ' L' + lvl : '';
             }
         });
@@ -2402,7 +2404,7 @@
     // =====================================================================
     const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', KeyG: 'boost' };
     const BUYKEYS = { Digit1: 'soldier', Numpad1: 'soldier', Digit2: 'tank', Numpad2: 'tank', Digit3: 'gun', Numpad3: 'gun', Digit4: 'armor', Numpad4: 'armor',
-        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'strike', KeyL: 'winch', KeyY: 'plating', KeyU: 'jammer' };
+        Digit5: 'strike', Numpad5: 'strike', Digit6: 'rally', Numpad6: 'rally', Digit7: 'troops', Numpad7: 'troops', Digit8: 'engine', Numpad8: 'engine', Digit9: 'bay', Numpad9: 'bay', Digit0: 'repair', Numpad0: 'repair', KeyF: 'flares', KeyV: 'aam', KeyN: 'missiles', KeyC: 'barrage', KeyJ: 'rpg', KeyK: 'drone', KeyH: 'strike', KeyL: 'winch', KeyY: 'plating', KeyO: 'warhead', KeyU: 'jammer' };
     const inPlay = () => screen === 'playing';
     document.addEventListener('keydown', e => {
         Sound.unlock();

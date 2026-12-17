@@ -944,3 +944,49 @@ console.log('missile upgrades ok');
     assert.ok(s.units.filter(u => u.team === 0).length > n0 || p.stats.unitsBought >= 1, 'reserves arrived');
     console.log('logistics and reserves ok');
 }
+
+// Perk levels: top levels add something new (piercing rounds, chaff, auto-loader, cluster warheads)
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 10 });
+    const p = s.players[0]; p.credits = 99999;
+    const buy = code => Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: code })]);
+    for (let i = 0; i < 4; i++) { buy('gun'); buy('flares'); buy('armor'); }
+    for (let i = 0; i < 5; i++) buy('missiles');
+    for (let i = 0; i < 3; i++) buy('warhead');
+    assert.deepStrictEqual([p.upgrades.gun, p.upgrades.flares, p.upgrades.armor, p.upgrades.missiles, p.upgrades.warhead], [4, 4, 4, 5, 3]);
+    // piercing: one bullet damages two soldiers in a row
+    s.units = [];
+    const mk = x => ({ type: 'tank', team: Sim.AI, x, y: 200, width: 26, height: 22, health: 500, maxHealth: 500, vx: 0, dir: -1, speed: 0, range: 0, fireTimer: 1e9, angle: 0, anim: 0, moving: false, ai: true, fixed: true });
+    const a = mk(1600), b2 = mk(1640); s.units.push(a, b2);
+    s.bullets.push({ team: 0, owner: 0, x: 1590, y: 205, vx: 9, width: 8, height: 3, life: 60, pierce: 1 });
+    for (let i = 0; i < 12; i++) Sim.step(s, [Sim.EMPTY]);
+    assert.ok(a.health < 500 && b2.health < 500, 'piercing round hit both tanks');
+    // chaff stops a rocket
+    s.units = []; s.shells = []; p.x = 1500; p.y = 200; p.vx = p.vy = 0; p.landed = false; p.invuln = 0; p.flares = 3;
+    const hp = p.health;
+    s.shells.push({ team: Sim.AI, x: p.x + p.width / 2 - 30, y: p.y + p.height / 2, vx: 2, vy: 0, width: 8, height: 5, dmg: 48, life: 30, kind: 'rpg', tech: true });
+    Sim.step(s, [Sim.EMPTY]);
+    assert.ok(p.flares === 2 && p.health === hp, 'chaff spoofed the rocket');
+    // auto-loader refills the rack in the field
+    p.aam = 0; p.x = 1500; p.y = 200;
+    for (let i = 0; i < 1210; i++) { p.x = 1500; p.y = 200; p.vx = p.vy = 0; p.invuln = 99; Sim.step(s, [Sim.EMPTY]); }
+    assert.ok(p.aam >= 2, 'auto-loader reloaded ' + p.aam);
+    console.log('perk levels ok');
+}
+
+// Warheads: a missile strike splashes neighbours and scatters cluster bomblets
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 11 });
+    const p = s.players[0]; p.credits = 99999;
+    for (let i = 0; i < 3; i++) Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'warhead' })]);
+    s.units = [];
+    const mk = x => ({ type: 'tank', team: Sim.AI, x, y: Sim.GROUND_Y - 22, width: 26, height: 22, health: 900, maxHealth: 900, vx: 0, dir: -1, speed: 0, range: 0, fireTimer: 1e9, angle: 0, anim: 0, moving: false, ai: true, fixed: true });
+    const t1 = mk(1800), t2 = mk(1840); s.units.push(t1, t2);
+    p.x = 1600; p.y = 200; p.dir = 1; p.aam = 4; p.aamCooldown = 0;
+    Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: 'aam' })]);
+    let bomblets = 0;
+    for (let i = 0; i < 200; i++) { p.x = 1600; p.y = 200; p.vx = p.vy = 0; p.invuln = 99; Sim.step(s, [Sim.EMPTY]); bomblets = Math.max(bomblets, s.bombs.length); }
+    assert.ok(t1.health < 900 && t2.health < 900, 'splash hit both tanks ' + t1.health + ' ' + t2.health);
+    assert.ok(bomblets >= 3, 'cluster bomblets dropped');
+    console.log('warheads ok');
+}

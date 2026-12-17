@@ -72,14 +72,16 @@
         drone:   { name: 'DRONE', cost: 150, width: 16, height: 8, speed: 1.6, health: 45, range: 190, fireRate: 36, dmg: 9, tech: 'drones', alt: 120 }
     };
     const UPGRADES = {
-        gun:   { name: 'GUNS',  costs: [150, 250, 400], cooldown: [9, 7, 5, 4], dmg: [35, 42, 50, 60] },
-        armor: { name: 'ARMOR', costs: [150, 250, 400], bonus: 40 },
-        missiles: { name: 'MISSILES', costs: [200, 300, 450, 600], bonus: 2 },   // +2 missiles in the rack per level
-        flares: { name: 'FLARES', costs: [150, 250, 350], bonus: 2 },          // auto-decoy homing missiles
+        // perks: what a level adds that's new (not just bigger numbers), keyed by the level that grants it
+        gun:   { name: 'GUNS',  costs: [150, 250, 400, 600], cooldown: [9, 7, 5, 4, 4], dmg: [35, 42, 50, 60, 70], perks: { 4: 'PIERCING ROUNDS' } },  // L4 bullets punch through one target
+        armor: { name: 'ARMOR', costs: [150, 250, 400, 550], bonus: 40, perks: { 4: 'DEFLECTOR' } },  // L4 longer grace after a hit
+        missiles: { name: 'MISSILES', costs: [200, 300, 450, 600, 750], bonus: 2, perks: { 5: 'AUTO-LOADER' } },  // L5 reloads in the field   // +2 missiles in the rack per level
+        flares: { name: 'FLARES', costs: [150, 250, 350, 500], bonus: 2, perks: { 4: 'CHAFF' } },  // L4 flares also spoof rockets          // auto-decoy homing missiles
         engine: { name: 'ENGINE', costs: [200, 350, 500], bonus: 0.4 },       // top speed
         bay: { name: 'BOMB BAY', costs: [200, 350, 500], bonus: 2 },          // bomb capacity
         repair: { name: 'AUTO-REPAIR', costs: [250, 400, 600], every: [0, 120, 60, 30] }, // hull per N frames
         winch: { name: 'RESCUE WINCH', costs: [250, 400], reach: [0, 70, 130] },     // hover low to winch hostages aboard
+        warhead: { name: 'WARHEADS', costs: [250, 400, 600], dmg: [1, 1.25, 1.5, 1.6], splash: [0, 55, 75, 85], perks: { 1: 'SPLASH', 2: 'SEEKER', 3: 'CLUSTER' } },   // missiles hit harder and blast nearby enemies
         plating: { name: 'REACTIVE ARMOR', costs: [200, 350], cut: [0, 0.35, 0.6] },  // less damage from rockets and drone fire
         jammer: { name: 'DRONE JAMMER', costs: [300, 450], range: [0, 220, 360] },   // hostile drones in range can't fire and short out
         // Troop tech tree: TRAINING -> ROCKET TEAMS -> DRONE CORPS
@@ -107,7 +109,7 @@
     // Threat multiplier: waves get tougher on a curve, not just by adding a tank
     const threat = s => 1 + Math.max(0, s.wave - 1) * 0.18 + Math.max(0, s.wave - 5) * 0.07;
     // Only accept known shop codes (inputs come from the network in online play)
-    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'plating', 'jammer', 'training', 'rockets', 'drones', 'medics', 'heavy', 'logistics', 'reserves', 'rpg', 'drone'].concat(FORT_CODES);
+    const BUY_CODES = ['soldier', 'tank', 'gun', 'armor', 'strike', 'rally', 'troops', 'engine', 'bay', 'repair', 'flares', 'aam', 'missiles', 'barrage', 'winch', 'warhead', 'plating', 'jammer', 'training', 'rockets', 'drones', 'medics', 'heavy', 'logistics', 'reserves', 'rpg', 'drone'].concat(FORT_CODES);
     const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
     // ---------------------------------------------------------------------
@@ -150,7 +152,7 @@
         return { id, team: id, side, name: name || ('P' + (id + 1)), x: 60, y: 200, width: 60, height: 24, vx: 0, vy: 0, dir: side,
             speed: 3.4, carrying: 0, maxHealth: 100, health: 100, bombs: MAX_BOMBS, maxBombs: MAX_BOMBS, invuln: 0, landed: false, fireCooldown: 0, tilt: 0, spin: 0,
             alive: true, respawn: 0, deaths: 0, score: 0, credits: 0, rescued: 0, lost: 0,
-            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, plating: 0, jammer: 0, training: 0, rockets: 0, drones: 0, medics: 0, heavy: 0, logistics: 0, reserves: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
+            aam: AAM.max, aamCooldown: 0, barrageCooldown: 0, flares: 0, upgrades: { gun: 0, armor: 0, engine: 0, bay: 0, repair: 0, flares: 0, missiles: 0, winch: 0, warhead: 0, plating: 0, jammer: 0, training: 0, rockets: 0, drones: 0, medics: 0, heavy: 0, logistics: 0, reserves: 0 }, combo: 0, comboTimer: 0, rally: null, strikeCooldown: 0, troops: 0, boost: BOOST.max, boosting: false, boostIdle: 0,
             // Per-run combat ledger for the debrief (integers only; gameplay never reads it)
             stats: { tanks: 0, aa: 0, soldiers: 0, helis: 0, bosses: 0, fullLoads: 0, perfectWaves: 0, maxCombo: 0, strikes: 0, troopsDropped: 0, unitsBought: 0, balloons: 0, dmgTaken: 0 } };
     }
@@ -520,6 +522,7 @@
         if (type === 'drones' && p.upgrades.drones >= 2) s.units.forEach(u => { if (u.team === p.team && u.type === 'drone') u.armed = true; });
         parts(s, x, cy(p), 14, { speed: 2.5, colors: ['#8f8', '#fff', '#ff0'], size: 3, life: 30 });
         text(s, x, y, def.name + ' LEVEL ' + p.upgrades[type] + '  -$' + cost, '#8f8', true);
+        if (def.perks && def.perks[p.upgrades[type]]) text(s, x, y - 22, 'NEW: ' + def.perks[p.upgrades[type]], '#ffd23f', true);
         snd(s, 'dropoff', cx(p), p.team);
         return true;
     }
@@ -530,7 +533,7 @@
     function shoot(s, p) {
         if (p.fireCooldown > 0) return;
         const bx = p.dir === 1 ? p.x + p.width : p.x - 8;
-        s.bullets.push({ team: p.team, owner: p.id, x: bx, y: p.y + p.height / 2 - 1, vx: p.dir * 9 + p.vx * 0.5, width: 8, height: 3, life: 60 });
+        s.bullets.push({ team: p.team, owner: p.id, x: bx, y: p.y + p.height / 2 - 1, vx: p.dir * 9 + p.vx * 0.5, width: 8, height: 3, life: 60, pierce: perk(p, 'gun', 4) ? 1 : 0 });
         p.fireCooldown = UPGRADES.gun.cooldown[p.upgrades.gun];
         snd(s, 'shoot', bx, p.team);
     }
@@ -545,6 +548,18 @@
         s.units.forEach(u => { if (!hostile(s, u.team, team)) return; const m = dist(cx(u) - x, cy(u) - y); if (m < bd) { bd = m; best = u; } });
         return best ? { c: best, d: bd } : null;
     }
+    // Warheads: the player's missiles hit harder and carry a splash charge
+    function arm(b, p) { const lvl = p.upgrades.warhead || 0; if (!lvl) return; b.dmg = Math.round(b.dmg * UPGRADES.warhead.dmg[lvl]); b.splash = UPGRADES.warhead.splash[lvl]; if (lvl >= 2) b.seek = 0.22; if (lvl >= 3) b.cluster = 3; }
+    function splashBlast(s, b, owner) {
+        explosion(s, b.x, Math.min(b.y, GROUND_Y), false);
+        for (let j = s.units.length - 1; j >= 0; j--) {
+            const u = s.units[j];
+            if (hostile(s, u.team, b.team) && dist(cx(u) - b.x, cy(u) - b.y) < b.splash) damageUnit(s, j, Math.round(b.dmg * 0.5), owner ? { player: owner, direct: false } : null, 'BLAST');
+        }
+        // Cluster warheads scatter bomblets that fall on whatever is below
+        for (let k = 0; k < (b.cluster || 0); k++) s.bombs.push({ team: b.team, x: b.x, y: Math.min(b.y, GROUND_Y - 30), vx: (k - (b.cluster - 1) / 2) * 1.6, vy: -2.5 });
+    }
+    const perk = (p, type, lvl) => (p.upgrades[type] || 0) >= lvl;
     function fireAam(s, p) {
         if (p.aamCooldown > 0) return;
         const x = cx(p), y = p.y - 30;
@@ -555,6 +570,7 @@
         if ((!t || t.d > AAM.range) && (!g || g.d > AAM.range)) { text(s, x, y, 'NO TARGET', '#f66'); snd(s, 'denied', x, p.team); return; }
         p.aam--; p.aamCooldown = AAM.cooldown;
         s.shells.push({ team: p.team, owner: p.id, x: x + p.dir * 20, y: p.y + p.height + 3, vx: p.dir * 3 + p.vx, vy: 0.5, width: 9, height: 9, dmg: AAM.dmg, life: AAM.life, kind: g ? 'agm' : 'aam' });
+        arm(s.shells[s.shells.length - 1], p);
         snd(s, 'bomb', x, p.team);
     }
     // Barrage: every missile in the rack leaves at once in a fan, spread across the nearest targets
@@ -573,6 +589,7 @@
             const t = targets[i % targets.length], f = n > 1 ? i / (n - 1) : 0.5;
             s.shells.push({ team: p.team, owner: p.id, x: x + p.dir * (14 + (i % 2) * 8), y: p.y + p.height + 3, vx: p.dir * (2 + f * 2) + p.vx, vy: -2.6 + f * 3.4,
                 width: 9, height: 9, dmg: AAM.dmg, life: AAM.life + 30, kind: t.air ? 'aam' : 'agm', lock: t.c });
+            arm(s.shells[s.shells.length - 1], p);
         }
         p.aam = 0; p.aamCooldown = AAM.cooldown; p.barrageCooldown = BARRAGE.cooldown;
         text(s, x, y, 'BARRAGE x' + n + '!', '#fd4');
@@ -588,7 +605,7 @@
         if (!p.alive || p.invuln > 0 || s.status !== 'playing') return;
         if (p.stats) p.stats.dmgTaken += Math.min(p.health, Math.round(amount));
         p.health = Math.max(0, p.health - amount);
-        p.invuln = 40;
+        p.invuln = perk(p, 'armor', 4) ? 75 : 40;
         fx(s, { t: 'shake', v: 5, team: p.team });
         snd(s, 'hit', cx(p), p.team);
         parts(s, cx(p), cy(p), 6, { speed: 2, colors: ['#ff0', '#f80'], size: 3, life: 20 });
@@ -709,6 +726,7 @@
             if (p.health < p.maxHealth && s.frame % 6 === 0) { p.health++; if (s.frame % 30 === 0) snd(s, 'heal', cx(p), p.team); }
             if (p.bombs < p.maxBombs && s.frame % 20 === 0) p.bombs++;
             if (p.aam < aamMax(p) && s.frame % 60 === 0) p.aam++;
+        } else if (perk(p, 'missiles', 5) && p.aam < aamMax(p) && s.frame % 600 === 0) { p.aam++; text(s, cx(p), p.y - 24, '+1 MISSILE', '#9cf');
             if (p.flares < p.upgrades.flares * UPGRADES.flares.bonus && s.frame % 60 === 0) p.flares++;
         }
     }
@@ -1462,7 +1480,10 @@
                     // Armour: the machine gun drops infantry outright but only chips tanks; bombs are the anti-tank tool
                     const gunDmg = UPGRADES.gun.dmg[owner ? owner.upgrades.gun : 0];
                     const dmg = u.type === 'aa' ? 12 : u.type === 'soldier' || u.type === 'rpg' ? 999 : u.ai && u.type === 'tank' ? Math.round(gunDmg * 0.45) : 20;
-                    damageUnit(s, j, dmg, owner ? { player: owner, direct: true, pts: u.type === 'aa' ? 200 : 100 } : null); hit = true; break;
+                    if (b.lastHit === u) continue;
+                    damageUnit(s, j, dmg, owner ? { player: owner, direct: true, pts: u.type === 'aa' ? 200 : 100 } : null);
+                    if (b.pierce > 0) { b.pierce--; b.lastHit = u; continue; }
+                    hit = true; break;
                 }
             }
             if (!hit) for (const c of choppers(s)) {
@@ -1481,11 +1502,11 @@
             if (b.lock && !liveTarget(s, b.lock)) b.lock = null;
             if (b.kind === 'aam') {
                 const t = b.lock ? { c: b.lock, d: dist(cx(b.lock) - b.x, cy(b.lock) - b.y) } : nearestAir(s, b.team, b.x, b.y);
-                if (t) { b.vx += ((cx(t.c) - b.x) / (t.d || 1) * AAM.speed - b.vx) * 0.12; b.vy += ((cy(t.c) - b.y) / (t.d || 1) * AAM.speed - b.vy) * 0.12; }
+                if (t) { const k = b.seek || 0.12; b.vx += ((cx(t.c) - b.x) / (t.d || 1) * AAM.speed - b.vx) * k; b.vy += ((cy(t.c) - b.y) / (t.d || 1) * AAM.speed - b.vy) * k; }
             }
             if (b.kind === 'agm') {
                 const t = b.lock ? { c: b.lock, d: dist(cx(b.lock) - b.x, cy(b.lock) - b.y) } : nearestGround(s, b.team, b.x, b.y);
-                if (t) { b.vx += ((cx(t.c) - b.x) / (t.d || 1) * AAM.speed - b.vx) * 0.12; b.vy += ((cy(t.c) - b.y) / (t.d || 1) * AAM.speed - b.vy) * 0.12; }
+                if (t) { const k = b.seek || 0.12; b.vx += ((cx(t.c) - b.x) / (t.d || 1) * AAM.speed - b.vx) * k; b.vy += ((cy(t.c) - b.y) / (t.d || 1) * AAM.speed - b.vy) * k; }
             }
             if (b.kind === 'missile') {
                 const prey = nearestPlayer(s, b.x);
@@ -1503,6 +1524,9 @@
             if (b.y >= GROUND_Y) { gone = true; parts(s, b.x, GROUND_Y, 3, { speed: 1, colors: ['#a86'], size: 2, life: 15, up: 1 }); }
             const box = { x: b.x - b.width / 2, y: b.y - b.height / 2, width: b.width, height: b.height };
             if (!gone) for (const c of choppers(s)) {
+                if (b.kind === 'rpg' && c.flares > 0 && c.upgrades && perk(c, 'flares', 4) && hostile(s, c.team, b.team) && dist(cx(c) - b.x, cy(c) - b.y) < 60) {
+                    c.flares--; parts(s, b.x, b.y, 14, { speed: 3, colors: ['#fff', '#ccc', '#9cf'], size: 2, life: 22 }); text(s, cx(c), c.y - 34, 'CHAFF!', '#9cf'); gone = true; break;
+                }
                 if (hostile(s, c.team, b.team) && overlap(c, box)) { damageChopper(s, c, b.tech ? techDamage(c, b.dmg) : b.dmg, owner); gone = true; break; }
             }
             if (!gone && b.kind !== 'aam') for (let j = s.units.length - 1; j >= 0; j--) {
@@ -1515,6 +1539,7 @@
             }
             if (!gone && b.hut !== undefined) { const h = s.huts[b.hut]; if (h && h.garrison && hostile(s, h.garrison.team, b.team) && Math.abs(b.x - hutDoor(h)) < h.w / 2 + 4 && b.y > GROUND_Y - h.h - 8) { damageHut(s, h, b.dmg, owner); gone = true; } }
             if (!gone && b.kind !== 'heli' && b.kind !== 'aa' && b.kind !== 'rocket' && b.kind !== 'missile' && b.kind !== 'aam') { const eb = enemyBase(s, b.team); if (eb && overlap(eb, box)) { damageBase(s, eb, b.dmg, b.x, b.y, owner); gone = true; } }
+            if (gone && b.splash && (b.kind === 'aam' || b.kind === 'agm') && b.life > 0) splashBlast(s, b, owner);
             if (gone) {
                 if (b.kind === 'rpg') parts(s, b.x, Math.min(b.y, GROUND_Y), 10, { speed: 2, colors: ['#ff0', '#f80', '#555'], size: 3, life: 22 });
                 if (b.kind === 'shell' && b.y < GROUND_Y + 1) parts(s, b.x, Math.min(b.y, GROUND_Y), 5, { speed: 1.5, colors: ['#ff0', '#f80'], size: 3, life: 15 });
@@ -1619,7 +1644,7 @@
         const STATUS = ['playing', 'dying', 'waveclear', 'over'], HSTATE = ['waiting', 'running', 'aboard', 'saved', 'dead'], TYPES = ['soldier', 'tank', 'aa'];
         mix(s.wave); mix(STATUS.indexOf(s.status)); mix(s.statusTimer); mix(s.waveRescued); mix(s.waveLost); mix(s.aiThink); mix(s.convoyTimer); mix(s.supplyTimer); s.huts.forEach(h => mix(h.mortarTimer || 0)); mix(s.hostageTimer);
         const a = s.ai; mix(a.x); mix(a.y); mix(a.health); mix(a.alive ? 1 : 0); mix(a.respawn); mix(a.boss ? 1 : 0); mix(a.mode); mix(a.modeTimer);
-        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.plating || 0); mix(p.upgrades.jammer || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.upgrades.medics || 0); mix(p.upgrades.heavy || 0); mix(p.upgrades.logistics || 0); mix(p.upgrades.reserves || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
+        s.players.forEach(p => { mix(Object.keys(p.stats).reduce((a, k) => a + p.stats[k], 0)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.respawn); mix(p.vx); mix(p.vy); mix(p.combo); mix(p.upgrades.gun); mix(p.upgrades.armor); mix(p.upgrades.engine); mix(p.upgrades.bay); mix(p.upgrades.repair); mix(p.upgrades.missiles || 0); mix(p.upgrades.training || 0); mix(p.upgrades.winch || 0); mix(p.upgrades.plating || 0); mix(p.upgrades.warhead || 0); mix(p.upgrades.jammer || 0); mix(p.upgrades.rockets || 0); mix(p.upgrades.drones || 0); mix(p.upgrades.medics || 0); mix(p.upgrades.heavy || 0); mix(p.upgrades.logistics || 0); mix(p.upgrades.reserves || 0); mix(p.flares); mix(p.aam); mix(p.aamCooldown); mix(p.barrageCooldown || 0); mix(p.maxBombs); mix(p.speed); mix(p.lost); });
         s.hostages.forEach(o => { mix(o.x); mix(HSTATE.indexOf(o.state)); mix(o.carrier); mix(o.blocked); mix(o.bleed); mix(o.vip ? 1 : 0); });
         s.units.forEach(u => { mix(u.y); mix(u.team); mix(TYPES.indexOf(u.type)); });
         s.bombs.forEach(b => { mix(b.x); mix(b.y); });

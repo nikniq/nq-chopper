@@ -642,9 +642,44 @@
     // =====================================================================
     // Solo mode
     // =====================================================================
+    // Wave checkpoints: saved in this browser at every wave clear (not for the daily challenge)
+    const CKPT_KEY = 'nqCheckpoint';
+    let savedWave = -1;
+    function loadCheckpoint() { try { const c = JSON.parse(lsGet(CKPT_KEY, 'null')); return c && c.wave >= 1 ? c : null; } catch (e) { return null; } }
+    function saveCheckpoint() {
+        if (daily || !sim || sim.mode !== 'solo' || savedWave === sim.wave) return;
+        savedWave = sim.wave;
+        lsSet(CKPT_KEY, JSON.stringify(Sim.checkpoint(sim)));
+        const p = local(); addText(cx(p), p.y - 70, 'PROGRESS SAVED · CONTINUE FROM WAVE ' + (sim.wave + 1), '#9cf', true);
+    }
+    function continueSolo() {
+        const c = loadCheckpoint();
+        if (!c || daily) return startSolo();
+        startSolo();
+        if (!Sim.restoreCheckpoint(sim, c)) return;
+        savedWave = sim.wave; sim.fx = []; floatTexts = []; particles = []; rings = [];
+        track('game_continue', { wave: c.wave + 1 });
+    }
+    const continueBtn = (() => {
+        if (!document.createElement || !canvasWrapper.appendChild) return null;
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'continueBtn'; b.hidden = true;
+        b.addEventListener('click', e => { e.stopPropagation(); if (screen === 'title' || (screen === 'gameover' && screenTimer > 30)) { if (lsGet('nqFS', '0') === '1' || isTouch) goFullscreen(); continueSolo(); } });
+        ['pointerdown', 'touchstart'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+        canvasWrapper.appendChild(b);
+        return b;
+    })();
+    // screenshot helper: pretend a wave-6 save exists
+    if (location.hash.indexOf('#continue-demo') === 0) lsSet(CKPT_KEY, JSON.stringify({ v: 1, wave: 6, lives: 1, score: 15200, credits: 640, rescued: 30, lost: 2, troops: 0, upgrades: {}, stats: {}, army: {} }));
+    if (location.hash === '#continue-demo-click') setTimeout(() => { updateContinueBtn(); continueBtn && continueBtn.click(); }, 600);
+    function updateContinueBtn() {
+        if (!continueBtn) return;
+        const c = mode === 'solo' && !daily && (screen === 'title' || screen === 'gameover') ? loadCheckpoint() : null;
+        continueBtn.hidden = !c;
+        if (c) { const t = '▶ Continue from wave ' + (c.wave + 1) + ' · $' + c.credits + ' · score ' + c.score + ' (C)'; if (continueBtn.textContent !== t) continueBtn.textContent = t; }
+    }
     function startSolo() {
         sim = Sim.createGame({ mode: 'solo', seed: daily ? daily.seed | 0 : (Date.now() ^ (Math.random() * 0x7fffffff)) | 0 });
-        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = [];
+        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = []; savedWave = -1;
         runners = []; seatPrev = 0; rescuedPrev = 0; camLead = 0; camV = 0;
         if (shareBtn) shareBtn.style.display = 'none';
         track('game_start', { mode: daily ? 'daily' : 'solo' });
@@ -680,6 +715,7 @@
         if (screen !== 'playing') return;
         Sim.step(sim, [captureInput()]);
         consumeFx();
+        if (sim.status === 'waveclear') saveCheckpoint();
         if (sim.status === 'over') {
             screen = 'gameover'; screenTimer = 0; clearInput();
             const p = local();
@@ -698,6 +734,7 @@
         setInterval(() => { if (!document.hidden) fetch(cfg.pingUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).catch(() => {}); }, 5 * 60 * 1000);
     }
     function submitScore(p) {
+        if (sim.continued) { submitStatus = 'CONTINUED RUN · NOT RANKED ON THE LEADERBOARD'; return; }
         if (!cfg.scoreUrl || typeof fetch !== 'function') return;
         submitStatus = 'SAVING SCORE...';
         fetch(cfg.scoreUrl, { method: 'POST', credentials: 'same-origin',
@@ -1039,6 +1076,7 @@
         });
     }
     function updateDomScore() {
+        updateContinueBtn();
         const p = local();
         if (!p || screen === 'title' || screen === 'lobby') {
             scoreDiv.textContent = mode === 'solo' ? (daily ? `Daily Challenge ${daily.day} | Best: ${highScore}` : `Best: ${highScore}`) : `Online match ${match.code}`;
@@ -2454,6 +2492,7 @@
         if (e.code === 'KeyM') toggleMute();
         if (e.code === 'KeyX' && !e.repeat) toggleFullscreen();
         if (e.code === 'KeyT') setTechOpen(!techOpen);
+        if (e.code === 'KeyC' && mode === 'solo' && continueBtn && !continueBtn.hidden) continueBtn.click();
         if (e.code === 'KeyR' && mode === 'solo' && (screen === 'gameover' || screen === 'paused')) startSolo();
     });
     document.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) input[k] = false; });

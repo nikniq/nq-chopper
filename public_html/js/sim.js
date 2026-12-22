@@ -1601,6 +1601,29 @@
     // Step
     // ---------------------------------------------------------------------
     const EMPTY = { l: 0, r: 0, u: 0, d: 0, f: 0, b: 0, bo: 0, buy: null };
+    // Wave checkpoints (solo): a compact save taken at a wave clear, and a way to resume a fresh game from it.
+    // The game picks up at the "wave clear" screen so the next wave sets up exactly as it normally would.
+    const CHECKPOINT_VERSION = 1;
+    function checkpoint(s) {
+        const p = s.players[0], army = {};
+        s.units.forEach(u => { if (u.team === p.team && !u.ai && UNITS[u.type]) army[u.type] = (army[u.type] || 0) + 1; });
+        return { v: CHECKPOINT_VERSION, wave: s.wave, lives: s.lives, score: p.score, credits: p.credits, rescued: p.rescued, lost: p.lost, troops: p.troops,
+            upgrades: Object.assign({}, p.upgrades), stats: Object.assign({}, p.stats), army };
+    }
+    function restoreCheckpoint(s, c) {
+        if (!c || c.v !== CHECKPOINT_VERSION || s.mode !== 'solo' || !(c.wave >= 1)) return false;
+        const p = s.players[0];
+        s.wave = c.wave; s.lives = c.lives | 0;
+        // Re-buy each upgrade level so derived stats (hull, speed, bombs, missiles, flares) come out right
+        p.credits = 1e9;
+        Object.keys(UPGRADES).forEach(k => { const n = Math.min((c.upgrades && c.upgrades[k]) | 0, UPGRADES[k].costs.length); for (let i = p.upgrades[k] || 0; i < n; i++) buyUpgrade(s, p, k); });
+        Object.keys(c.army || {}).forEach(t => { if (has(UNITS, t)) for (let i = 0; i < Math.min(c.army[t] | 0, 60); i++) buyUnit(s, p, t); });
+        p.score = c.score | 0; p.credits = c.credits | 0; p.rescued = c.rescued | 0; p.lost = c.lost | 0; p.troops = Math.min(c.troops | 0, MAX_TROOPS);
+        if (c.stats) Object.keys(p.stats).forEach(k => { if (typeof c.stats[k] === 'number') p.stats[k] = c.stats[k]; });
+        p.health = p.maxHealth; p.bombs = p.maxBombs; p.aam = aamMax(p);
+        s.fx = []; s.status = 'waveclear'; s.statusTimer = 179; s.waveRescued = 0; s.waveLost = 0; s.waveBonus = 0; s.waveBunkers = 0; s.continued = true;
+        return true;
+    }
     function step(s, inputs) {
         s.fx = [];
         s.frame++;
@@ -1652,5 +1675,5 @@
         return h >>> 0;
     }
 
-    return { PROMOTE, aiQuota, unitCost, createGame, step, hash, threat, upgradeCost, UNITS, UPGRADES, TECH_TREE, ENEMY_TECH, PICKUPS, BOSS_EVERY, HUT_HP, AAM, BARRAGE, WOUND_FRAMES, AIRSTRIKE, AA, BOOST, COAX, HOSTAGE_ESCAPE, BASE_SAFE, BUY_CODES, aamMax, SUPPLY, CONVOY, MORTAR, FIELD_HOSPITAL, FORT, FORT_CODES, MAX_TROOPS, LOAD_RANGE, WORLD_WIDTH, GROUND_Y, MAX_CARRY, MAX_BOMBS, MAX_ALLIES, GARRISON_CAP, COMMAND_WAVE, TERRITORY, allyCap, commandPhase, AI, EMPTY };
+    return { PROMOTE, checkpoint, restoreCheckpoint, aiQuota, unitCost, createGame, step, hash, threat, upgradeCost, UNITS, UPGRADES, TECH_TREE, ENEMY_TECH, PICKUPS, BOSS_EVERY, HUT_HP, AAM, BARRAGE, WOUND_FRAMES, AIRSTRIKE, AA, BOOST, COAX, HOSTAGE_ESCAPE, BASE_SAFE, BUY_CODES, aamMax, SUPPLY, CONVOY, MORTAR, FIELD_HOSPITAL, FORT, FORT_CODES, MAX_TROOPS, LOAD_RANGE, WORLD_WIDTH, GROUND_Y, MAX_CARRY, MAX_BOMBS, MAX_ALLIES, GARRISON_CAP, COMMAND_WAVE, TERRITORY, allyCap, commandPhase, AI, EMPTY };
 });

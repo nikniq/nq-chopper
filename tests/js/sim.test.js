@@ -990,3 +990,26 @@ console.log('missile upgrades ok');
     assert.ok(bomblets >= 3, 'cluster bomblets dropped');
     console.log('warheads ok');
 }
+
+// Wave checkpoints: save at a wave clear, resume a fresh game at the next wave with upgrades, cash and army intact
+{
+    const s = Sim.createGame({ mode: 'solo', seed: 12 });
+    const p = s.players[0]; p.credits = 99999;
+    const buy = code => Sim.step(s, [Object.assign({}, Sim.EMPTY, { buy: code })]);
+    buy('armor'); buy('armor'); buy('engine'); buy('bay'); buy('missiles'); buy('training'); buy('tank'); buy('soldier'); buy('soldier');
+    s.wave = 4; p.score = 12345; p.credits = 777; s.lives = 2;
+    const c = JSON.parse(JSON.stringify(Sim.checkpoint(s)));
+    const g = Sim.createGame({ mode: 'solo', seed: 99 });
+    assert.ok(Sim.restoreCheckpoint(g, c));
+    const q = g.players[0];
+    assert.strictEqual(q.credits, 777); assert.strictEqual(q.score, 12345); assert.strictEqual(g.lives, 2);
+    assert.strictEqual(q.maxHealth, p.maxHealth, 'armour hull restored'); assert.strictEqual(q.speed, p.speed); assert.strictEqual(q.maxBombs, p.maxBombs); assert.strictEqual(Sim.aamMax(q), Sim.aamMax(p));
+    assert.deepStrictEqual(q.upgrades, p.upgrades);
+    Sim.step(g, [Sim.EMPTY]);
+    assert.strictEqual(g.wave, 5, 'resumed at the next wave'); assert.strictEqual(g.status, 'playing');
+    const army = t => g.units.filter(u => u.team === 0 && u.type === t).length;
+    assert.ok(army('tank') >= 1 && army('soldier') >= 1, 'army carried over');
+    assert.ok(g.continued);
+    assert.ok(!Sim.restoreCheckpoint(Sim.createGame({ mode: 'solo', seed: 1 }), { v: 0, wave: 3 }), 'old save versions are ignored');
+    console.log('wave checkpoints ok');
+}

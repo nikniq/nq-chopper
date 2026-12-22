@@ -191,3 +191,7 @@ body > .topbar { position: relative; }
 @media (max-width: 560px), (max-height: 420px) { .tt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tt-mini .tt-desc, .tt-perk { display: none; } .tt-tab { padding: 4px 8px; font-size: 0.72rem; } }
 .tt-mini { padding: 4px 6px; gap: 1px; } .tt-mini .tt-icon { font-size: 18px; } .tt-perk:empty { display: none; } .tt-group { margin-top: 4px; }
 @media (max-height: 820px) { .tt-mini .tt-desc { display: none; } }
+#continueBtn { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 6; background: #1d6fd6; color: #fff; border: 2px solid #9cf; border-radius: 999px; padding: 10px 20px; font: 700 0.95rem inherit; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 6px 20px #0008; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+#continueBtn:hover { background: #2a82f0; }
+#continueBtn[hidden] { display: none; }
+@media (max-height: 420px) { #continueBtn { bottom: 8%; padding: 6px 14px; font-size: 0.8rem; } }

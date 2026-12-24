@@ -55,3 +55,4 @@
 .footer .back-nikniq { display: inline-block; margin-top: 10px; padding: 6px 12px; border: 1px solid #ffffff30; border-radius: 999px; color: #fff; text-decoration: none; font-weight: 600; }
 .footer .back-nikniq:hover { background: #ffffff12; }
 .footer .copy { max-width: 1180px; margin: 18px auto 0; color: #778; }
+.nav-badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #e33; color: #fff; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center; }

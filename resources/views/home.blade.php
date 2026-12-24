@@ -5,7 +5,8 @@
 @section('content')
 <section class="hero2">
     <div class="hero-copy">
-        <p class="eyebrow">Free to play · No download · Desktop, phone &amp; tablet</p>
+        @php $now = now(); $holidays = ($now->month === 12 && $now->day >= 18) || ($now->month === 1 && $now->day <= 2); @endphp
+        <p class="eyebrow">@if ($holidays)<span class="festive">&#10052; Happy holidays, pilot! It's snowing on the battlefield</span> · @endif Free to play · No download · Desktop, phone &amp; tablet</p>
         <h1><span class="sr-only">NQ CHOPPER: </span>Fly in. Land hot.<br><span class="hl">Win the war.</span></h1>
         <p class="lede">
             A side-scrolling helicopter action game that grows into a real-time strategy battle.
@@ -14,7 +15,9 @@
         <div class="cta">
             <a href="{{ route('game') }}" class="btn btn-big btn-play">&#9654; Play free now</a>
             <a href="{{ route('game', ['daily' => 1]) }}" class="btn btn-big btn-ghost">Daily Challenge</a>
+            <button type="button" class="btn btn-big btn-ghost" id="installBtn" hidden>&#8681; Install app</button>
         </div>
+        <p class="muted small" id="installHint" hidden>On iPhone or iPad: tap <strong>Share</strong> then <strong>Add to Home Screen</strong> for full-screen play, even offline.</p>
         <p class="live-strip" aria-live="off">
             <span class="dot" aria-hidden="true"></span>
             <a href="{{ route('game', ['daily' => 1]) }}">Today's challenge</a>
@@ -34,6 +37,9 @@
     </div>
     <a class="hero-shot" href="{{ route('game') }}" aria-label="Play NQ Chopper now">
         <img src="{{ asset('img/screen-4.webp') }}" alt="NQ Chopper gameplay: a rescue helicopter over a volcanic battlefield with tanks, a hostage house and the home base" width="1000" height="609" fetchpriority="high">
+        <img class="slide" src="{{ asset('img/screen-1.webp') }}" alt="" width="1000" height="609" loading="lazy" data-cap="Wave 1 · Jungle rescue">
+        <img class="slide" src="{{ asset('img/screen-7.webp') }}" alt="" width="1000" height="609" loading="lazy" data-cap="Wave 7 · Arctic ground war">
+        <span class="shot-cap" aria-hidden="true">Wave 4 · Volcanic front</span>
         <span class="play-badge" aria-hidden="true">&#9654;</span>
     </a>
 </section>
@@ -185,7 +191,11 @@
 <section class="final-cta">
     <h2>Your chopper is fuelled and waiting.</h2>
     <p>One click and you're in the air. No download, no sign-up needed.</p>
-    <a href="{{ route('game') }}" class="btn btn-big btn-play">&#9654; Play free now</a>
+    <div class="cta">
+        <a href="{{ route('game') }}" class="btn btn-big btn-play">&#9654; Play free now</a>
+        <button type="button" class="btn btn-big btn-ghost" id="shareBtn">Challenge a friend</button>
+    </div>
+    <p class="muted small" id="shareMsg" aria-live="polite"></p>
     @guest <p class="muted small">Want your scores saved? <a href="{{ route('register') }}">Create a free account</a> &middot; <a href="{{ route('login') }}">Log in</a></p> @endguest
 </section>
 
@@ -212,8 +222,55 @@
     </ul>
     </details>
 </section>
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        ['@type' => 'VideoGame', 'name' => 'NQ Chopper', 'url' => url('/'), 'image' => asset('img/og-image.jpg'),
+         'description' => 'A free side-scrolling helicopter rescue game that grows into a real-time strategy battle. Play solo, the Daily Challenge, or 1v1 and co-op online.',
+         'genre' => ['Action', 'Strategy', 'Arcade'], 'gamePlatform' => ['Web browser', 'Desktop', 'Mobile'], 'applicationCategory' => 'Game',
+         'playMode' => ['SinglePlayer', 'MultiPlayer', 'CoOp'], 'operatingSystem' => 'Any',
+         'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD']],
+        ['@type' => 'FAQPage', 'mainEntity' => [
+            ['@type' => 'Question', 'name' => 'Is NQ Chopper really free?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Yes. The whole game is free to play in your browser. There is nothing to buy and nothing to install.']],
+            ['@type' => 'Question', 'name' => 'What do I need to play?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Any modern browser on a computer, phone or tablet. Play with keyboard, mouse or touch.']],
+            ['@type' => 'Question', 'name' => 'Do I need an account?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'No. Guests can play right away. A free account saves your scores to the leaderboards and unlocks online multiplayer.']],
+            ['@type' => 'Question', 'name' => 'How does the Daily Challenge work?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Every pilot flies the same seeded world for the day, so the board is a fair contest. It resets at midnight UTC.']],
+        ]],
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
+</script>
 <script>
 (function () {
+    // Hero slideshow: crossfade through the wave screenshots (skipped for reduced motion)
+    var shot = document.querySelector('.hero-shot'), cap = shot && shot.querySelector('.shot-cap');
+    if (shot && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        var slides = [null].concat([].slice.call(shot.querySelectorAll('.slide'))), caps = [cap.textContent].concat(slides.slice(1).map(function (s) { return s.dataset.cap; })), i = 0;
+        setInterval(function () {
+            if (document.hidden || shot.matches(':hover')) return;
+            if (slides[i]) slides[i].classList.remove('on');
+            i = (i + 1) % slides.length;
+            if (slides[i]) slides[i].classList.add('on');
+            cap.textContent = caps[i];
+        }, 4000);
+    }
+    // Install as an app: Chrome/Edge/Android get a real button, iOS Safari gets the Add to Home Screen hint
+    var ib = document.getElementById('installBtn'), deferred = null;
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || navigator.standalone;
+    if (ib && !standalone) {
+        window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; ib.hidden = false; });
+        ib.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; ib.hidden = true; }); });
+        window.addEventListener('appinstalled', function () { ib.hidden = true; });
+        if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) document.getElementById('installHint').hidden = false;
+    }
+    var sb = document.getElementById('shareBtn');
+    if (sb) sb.addEventListener('click', function () {
+        var data = { title: 'NQ Chopper', text: 'Fly in, rescue the hostages, win the war. Bet you can\'t beat my score:', url: @json(url('/')) };
+        var msg = document.getElementById('shareMsg');
+        if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+        if (navigator.clipboard) navigator.clipboard.writeText(data.text + ' ' + data.url).then(function () { msg.textContent = 'Link copied. Paste it to a friend!'; }, function () { msg.textContent = data.url; });
+        else msg.textContent = data.url;
+    });
     var cd = document.getElementById('dailyCountdown');
     if (cd) {
         var end = +cd.dataset.reset * 1000;

@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/multiplayer', [MatchController::class, 'index'])->name('multiplayer');
     Route::post('/matches', [MatchController::class, 'store'])->middleware('throttle:10,1')->name('matches.store');
+    Route::post('/pilots/{user}/challenge', [MatchController::class, 'challenge'])->middleware('throttle:10,1')->name('matches.challenge');
     Route::post('/matches/join', [MatchController::class, 'join'])->middleware('throttle:20,1')->name('matches.join');
     Route::get('/join/{code}', [MatchController::class, 'invite'])->name('matches.invite');
     Route::get('/matches/{match:code}/status', [MatchController::class, 'status'])->name('matches.status');

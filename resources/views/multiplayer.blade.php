@@ -7,6 +7,21 @@
     <p class="tagline">Play online with a friend: duel 1v1, or team up in co-op against the AI waves.</p>
 </section>
 
+@if ($challenges->isNotEmpty())
+<section class="card challenges">
+    <h2>&#9876; You've been challenged</h2>
+    <ul class="plain">
+        @foreach ($challenges as $c)
+            <li>
+                <strong><a href="{{ route('profile', $c->host_user_id) }}">{{ $c->host->name }}</a></strong>
+                wants a {{ $c->mode === 'coop' ? 'co-op mission' : '1v1 duel' }} <span class="muted">&middot; {{ $c->created_at->diffForHumans() }}</span>
+                <a class="btn" href="{{ route('matches.invite', ['code' => $c->code]) }}">Accept</a>
+            </li>
+        @endforeach
+    </ul>
+</section>
+@endif
+
 <div class="two-col">
     <section class="card">
         <h2>Host a match</h2>

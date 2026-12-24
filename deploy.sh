@@ -40,7 +40,11 @@ step "Backing up the database"
 "$PHP_BIN" artisan db:backup --keep=14 || echo "  (backup skipped)"
 
 step "Installing Composer dependencies"
-"$COMPOSER_BIN" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
+# Quiet on success; dump the full log only if the install fails
+if ! composer_log=$("$COMPOSER_BIN" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress --no-audit 2>&1); then
+    echo "$composer_log" >&2; exit 1
+fi
+echo "  dependencies installed"
 
 step "Preparing storage"
 mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache

@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>{{ config('app.name', 'NQ Chopper') }}</title>
+    @php
+    $gameTitle = !empty($match) ? 'Online match '.$match['code'].' · NQ Chopper' : (!empty($daily) ? 'Daily Challenge '.$daily['day'].' · NQ Chopper' : 'Play NQ Chopper · Free in your browser');
+@endphp
+    <title>{{ $gameTitle }}</title>
+    @section('meta_title', $gameTitle)
+    @if (!empty($daily)) @section('meta_description', 'Today every pilot flies the same NQ Chopper world. One shot at the daily board, resetting at midnight UTC. Can you top it?') @endif
     <link rel="stylesheet" href="{{ asset('css/game.css') }}?v={{ filemtime(public_path('css/game.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/nav.css') }}?v={{ filemtime(public_path('css/nav.css')) }}">
     @include('partials.head-meta')

@@ -116,6 +116,13 @@ body.site { background: radial-gradient(1200px 600px at 70% -10%, #1f3a6b55, tra
 .hero-shot { position: relative; display: block; border-radius: 16px; overflow: hidden; border: 1px solid #ffffff22; box-shadow: 0 30px 80px #000a, 0 0 0 6px #ffffff08; transform: perspective(1400px) rotateY(-6deg); transition: transform .3s; }
 .hero-shot:hover { transform: none; }
 .hero-shot img { display: block; width: 100%; height: auto; }
+.hero-shot .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.hero-shot .slide.on { opacity: 1; }
+.shot-cap { position: absolute; left: 14px; bottom: 14px; padding: 5px 11px; border-radius: 999px; background: #000b; color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .3px; border: 1px solid #ffffff2a; }
+.hero-shot::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 40%, #ffffff14 50%, transparent 60%); background-size: 250% 100%; animation: shotShine 7s ease-in-out infinite; }
+@keyframes shotShine { 0%, 60% { background-position: 150% 0; } 100% { background-position: -100% 0; } }
+@media (hover: none) { .play-badge { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .hero-shot::after { animation: none; } }
 .play-badge { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; border-radius: 50%; background: #22a35ae6; color: #fff; display: grid; place-items: center; font-size: 1.9rem; padding-left: 6px; box-shadow: 0 10px 30px #0008; opacity: 0; transition: opacity .2s; }
 .hero-shot:hover .play-badge, .hero-shot:focus-visible .play-badge { opacity: 1; }
 /* Social proof */
@@ -249,3 +256,8 @@ table.board .score .val { position: relative; padding-left: 6px; }
 .signup-pitch .pitch-copy { width: 100%; max-width: 720px; padding: 28px; border-radius: 18px; background: radial-gradient(circle at top right, #ffd54a22, transparent 60%), var(--panel, #0004); border: 1px solid #ffd54a55; }
 .signup-pitch h2 { margin-top: 0; }
 .signup-pitch .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.festive { color: #cfe8ff; text-shadow: 0 0 10px #9cf8; }
+.inline-form { display: inline; margin: 0; }
+.challenges { border-color: var(--gold); margin-bottom: 20px; }
+.challenges li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 0; }

@@ -10,7 +10,11 @@
             <div class="nav-links">
                 <a href="{{ route('game', ['daily' => 1]) }}" @class(['active' => request()->boolean('daily')])>Daily Challenge</a>
                 <a href="{{ route('leaderboard') }}" @class(['active' => request()->routeIs('leaderboard')])>Leaderboard</a>
-                <a href="{{ auth()->check() ? route('multiplayer') : route('login') }}" @class(['active' => request()->routeIs('multiplayer')])>Multiplayer</a>
+                @php
+                    $challengeCount = auth()->check() ? \App\Models\GameMatch::where('invited_user_id', auth()->id())->where('status', 'waiting')->where('created_at', '>=', now()->subDay())->count() : 0;
+                @endphp
+                <a href="{{ auth()->check() ? route('multiplayer') : route('login') }}" @class(['active' => request()->routeIs('multiplayer')])>Multiplayer
+                    @if ($challengeCount)<span class="nav-badge" aria-label="{{ $challengeCount }} {{ Str::plural('challenge', $challengeCount) }} waiting">{{ $challengeCount }}</span>@endif</a>
                 <a href="{{ route('home') }}#manual">How to play</a>
                 <a class="parent-site" href="https://nikniq.com" title="Back to nikniq.com: more games">&larr; nikniq.com</a>
             </div>

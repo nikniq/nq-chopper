@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $boards[$board].' leaderboard · NQ Chopper')
+@section('meta_title', $boards[$board].' leaderboard · NQ Chopper')
+@section('meta_description', 'The top NQ Chopper pilots on the '.$boards[$board].' board. Best run per pilot. Play free in your browser and put your name on it.')
 
 @section('content')
 <section class="hero compact"><h1>Leaderboard</h1><p class="tagline">Best run per pilot. Top 50.</p></section>

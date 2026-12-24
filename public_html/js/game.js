@@ -408,7 +408,7 @@
     const stars = [];
     for (let i = 0; i < 100; i++) stars.push({ x: rand(0, MAX_GAME_WIDTH), y: rand(0, 200), r: rand(0.5, 1.4), tw: rand(0, 6) });
     // Client-only effect lists
-    let rings = [], screenFlash = 0;
+    let rings = [], screenFlash = 0, hurtFlash = 0, lastHealth = -1, lastAiHealth = -1, aiHitMark = 0;
     const MAX_PARTICLES = 350;
     // Cached gradients and sprites (gradient objects are expensive to create every frame)
     const cache = {};
@@ -518,15 +518,26 @@
             if (r.life <= 0) rings.splice(i, 1);
         }
         if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - 0.05);
+        // Red edge flash when the local chopper takes a hit, scaled by the damage
+        { const lp = sim && local(); if (lp && lp.alive) { if (lastHealth >= 0 && lp.health < lastHealth - 0.5) hurtFlash = Math.min(0.6, Math.max(hurtFlash, 0.15 + (lastHealth - lp.health) / lp.maxHealth * 3)); lastHealth = lp.health; } else lastHealth = -1; }
+        if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - 0.04);
+        // Damage numbers and a hit-marker blip when the enemy chopper is hit
+        { const a = sim && sim.mode !== 'versus' ? sim.ai : null;
+          if (a && a.alive) { const d = lastAiHealth - a.health; if (lastAiHealth >= 0 && d > 0.5) { addText(cx(a) + rand(-14, 14), a.y - 8, '-' + Math.round(d), a.boss ? '#fc6' : '#fff', false); aiHitMark = 8; } lastAiHealth = a.health; }
+          else lastAiHealth = -1; }
+        if (aiHitMark > 0) aiHitMark--;
         if (reducedMotion) shake = 0;
         if (shake > 0) shake *= 0.85;
         if (shake < 0.5) shake = 0;
         if (sim) { emitTrails(); emitWeather(); }
     }
     // Ambient weather per biome: blowing sand, snowfall, rising embers
+    // Holiday season (18 Dec - 2 Jan): light snowfall where a biome has no weather of its own
+    const HOLIDAYS = (d => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 2))(new Date());
     function emitWeather() {
         if (!sim || lowDetail || particles.length > MAX_PARTICLES - 40) return;
-        const w = biome().weather;
+        let w = biome().weather;
+        if (!w && HOLIDAYS && frame % 3 === 0) w = 'snow';
         if (!w || frame % (w === 'snow' ? 1 : 2)) return;
         const x = cameraX + rand(-40, GAME_WIDTH + 40);
         if (w === 'sand') particles.push({ x, y: rand(GROUND_Y - 70, GROUND_Y), vx: rand(2, 4), vy: rand(-0.3, 0.1), life: 50, maxLife: 50, color: 'rgba(230,200,140,0.6)', size: rand(1.5, 3), gravity: 0 });
@@ -679,7 +690,7 @@
     }
     function startSolo() {
         sim = Sim.createGame({ mode: 'solo', seed: daily ? daily.seed | 0 : (Date.now() ^ (Math.random() * 0x7fffffff)) | 0 });
-        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = []; savedWave = -1;
+        particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; hurtFlash = 0; lastHealth = -1; lastAiHealth = -1; aiHitMark = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = []; savedWave = -1;
         runners = []; seatPrev = 0; rescuedPrev = 0; camLead = 0; camV = 0;
         if (shareBtn) shareBtn.style.display = 'none';
         if (claimBox) claimBox.hidden = true;
@@ -1967,6 +1978,12 @@
                 ctx.fillStyle = '#f66'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.fillText('GUNSHIP', cx(a), a.y - 28); ctx.textAlign = 'left';
                 drawHealthBar(a, 60);
             } else { drawHeli(a, c.body, c.glass, false); drawHealthBar(a, 40); }
+            if (aiHitMark > 0) {
+                const r = 14 + (8 - aiHitMark) * 1.5, x = cx(a), y = cy(a);
+                ctx.strokeStyle = `rgba(255,255,255,${aiHitMark / 8})`; ctx.lineWidth = 2; ctx.beginPath();
+                [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { ctx.moveTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r + 6), y + sy * (r + 6)); });
+                ctx.stroke();
+            }
         }
         // Winch cable down to the ground while hovering low to pick up hostages
         sim.players.forEach(p => {
@@ -2050,6 +2067,11 @@
         ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
         if (sim) {
             const p = local(); const pct = p.health / p.maxHealth;
+            if (hurtFlash > 0 && !reducedMotion) {
+                ctx.globalAlpha = hurtFlash;
+                ctx.fillStyle = cached('damage', () => { const dg = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_HEIGHT * 0.4, GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_HEIGHT); dg.addColorStop(0, 'rgba(255,0,0,0)'); dg.addColorStop(1, 'rgba(200,0,0,0.8)'); return dg; });
+                ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT); ctx.globalAlpha = 1;
+            }
             if (p.alive && pct < 0.3 && screen === 'playing') {
                 ctx.globalAlpha = clamp((0.3 - pct) * 2.6 * (0.6 + 0.4 * Math.sin(frame / 6)), 0, 1);
                 ctx.fillStyle = cached('damage', () => { const dg = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_HEIGHT * 0.4, GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_HEIGHT); dg.addColorStop(0, 'rgba(255,0,0,0)'); dg.addColorStop(1, 'rgba(200,0,0,0.8)'); return dg; });
@@ -2331,6 +2353,13 @@
         }
         if (Sound.muted) { ctx.fillStyle = '#ccc'; ctx.fillText('MUTED', GAME_WIDTH / 2, 66 + rowShift); }
         ctx.restore();
+        // Gunship boss bar, pinned to the top while the boss is alive
+        if (sim.mode !== 'versus' && sim.ai.alive && sim.ai.boss) {
+            const a = sim.ai, bw = Math.min(360, GAME_WIDTH * 0.5), bx = (GAME_WIDTH - bw) / 2, by = 140, bp = clamp(a.health / a.maxHealth, 0, 1);
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+            ctx.fillStyle = bp > 0.3 ? '#d33' : (Math.floor(frame / 8) % 2 ? '#f66' : '#a11'); ctx.fillRect(bx, by, bw * bp, 8);
+            ctx.fillStyle = '#fcc'; ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.fillText('GUNSHIP  ' + Math.ceil(bp * 100) + '%', GAME_WIDTH / 2, by - 5);
+        }
         if (comboText(p)) { ctx.fillStyle = '#ff0'; ctx.font = 'bold 16px Arial'; ctx.fillText(comboText(p), GAME_WIDTH / 2, 100); }
         if (screen === 'playing' && p.alive && pct < 0.3 && Math.floor(frame / 15) % 2 === 0) {
             const home = ownBaseOf(p), dx = home ? cx(home) - cx(p) : 0;

@@ -1,11 +1,39 @@
 @extends('layouts.app')
 @section('title', $pilot->name.' · NQ Chopper')
+@section('meta_title', $pilot->name.' · NQ Chopper pilot')
+@section('meta_description', $stats['games']
+    ? $pilot->name.' has flown '.number_format($stats['games']).' '.Str::plural('mission', $stats['games']).' in NQ Chopper: best score '.number_format($stats['best']).', wave '.$stats['topWave'].($stats['rank'] ? ', ranked #'.$stats['rank'].' all-time' : '').'. Think you can beat it? Play free in your browser.'
+    : $pilot->name.' flies with NQ Chopper. Rescue hostages, build an army and climb the leaderboard. Play free in your browser.')
 
 @section('content')
 <section class="hero compact">
     <h1>{{ $pilot->name }}</h1>
     <p class="tagline">Pilot since {{ $pilot->created_at->format('j M Y') }}</p>
+    <div class="cta">
+        @if (auth()->id() === $pilot->id)
+            <a href="{{ route('game') }}" class="btn btn-play">&#9654; Beat your best</a>
+        @else
+            <a href="{{ route('game') }}" class="btn btn-play">&#9654; {{ $stats['best'] ? 'Beat '.number_format($stats['best']) : 'Play now' }}</a>
+            @auth
+                <form method="POST" action="{{ route('matches.challenge', $pilot) }}" class="inline-form">
+                    @csrf
+                    <button type="submit" class="btn btn-ghost">&#9876; Challenge to a duel</button>
+                </form>
+            @endauth
+        @endif
+        <button type="button" class="btn btn-ghost" id="shareProfile" data-url="{{ route('profile', $pilot) }}"
+            data-text="{{ auth()->id() === $pilot->id ? 'My NQ Chopper pilot record'.($stats['best'] ? ': best '.number_format($stats['best']).'. Can you beat it?' : '') : $pilot->name.' on NQ Chopper' }}">Share profile</button>
+    </div>
+    <p class="muted small" id="shareProfileMsg" aria-live="polite"></p>
 </section>
+<script>
+document.getElementById('shareProfile').addEventListener('click', function () {
+    var b = this, msg = document.getElementById('shareProfileMsg'), url = b.dataset.url, text = b.dataset.text;
+    if (navigator.share) { navigator.share({ title: 'NQ Chopper', text: text, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { msg.textContent = 'Profile link copied.'; }, function () { msg.textContent = url; });
+    else msg.textContent = url;
+});
+</script>
 
 <section class="stats">
     <div class="stat"><span class="num">{{ number_format($stats['best']) }}</span><span class="lbl">Best score</span></div>

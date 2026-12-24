@@ -1,11 +1,23 @@
-<meta name="description" content="NQ Chopper: a side-scrolling helicopter rescue shooter. Rescue hostages, command troops, buy upgrades, take on daily challenges and duel friends online.">
+@php
+    $metaTitle = trim($__env->yieldContent('meta_title')) ?: 'NQ Chopper · Free helicopter rescue & strategy game';
+    $metaDescription = trim($__env->yieldContent('meta_description')) ?: 'NQ Chopper: a free side-scrolling helicopter rescue shooter. Rescue hostages, command troops, buy upgrades, take on daily challenges and duel friends online.';
+@endphp
+<meta name="description" content="{{ $metaDescription }}">
+<link rel="canonical" href="{{ url()->current() }}">
 <meta name="theme-color" content="#1b4f9c">
-<meta property="og:title" content="NQ Chopper">
-<meta property="og:description" content="Rescue the hostages, command your troops, destroy the enemy base. Play solo, the Daily Challenge, or 1v1 online.">
+<meta property="og:site_name" content="NQ Chopper">
+<meta property="og:title" content="{{ $metaTitle }}">
+<meta property="og:description" content="{{ $metaDescription }}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ url()->current() }}">
-<meta property="og:image" content="{{ asset('img/screen-4.webp') }}">
+<meta property="og:image" content="{{ asset('img/og-image.jpg') }}">
+<meta property="og:image:width" content="1035">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rescue helicopter over a volcanic battlefield with tanks and the home base">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $metaTitle }}">
+<meta name="twitter:description" content="{{ $metaDescription }}">
+<meta name="twitter:image" content="{{ asset('img/og-image.jpg') }}">
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
 <link rel="icon" href="{{ asset('icon.svg') }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">

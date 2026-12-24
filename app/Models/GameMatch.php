@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-#[Fillable(['code', 'host_user_id', 'guest_user_id', 'seed', 'mode', 'status', 'winner_user_id', 'host_score', 'guest_score', 'wave', 'reason', 'finished_at'])]
+#[Fillable(['code', 'host_user_id', 'guest_user_id', 'invited_user_id', 'seed', 'mode', 'status', 'winner_user_id', 'host_score', 'guest_score', 'wave', 'reason', 'finished_at'])]
 class GameMatch extends Model
 {
     protected $table = 'matches';
@@ -27,6 +27,11 @@ class GameMatch extends Model
     public function guest(): BelongsTo
     {
         return $this->belongsTo(User::class, 'guest_user_id');
+    }
+
+    public function invited(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_user_id');
     }
 
     public function winner(): BelongsTo

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GameMatch;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,8 @@ class MatchController extends Controller
 
         return view('multiplayer', [
             'open' => GameMatch::where('host_user_id', $user->id)->where('status', 'waiting')->latest()->first(),
+            'challenges' => GameMatch::with('host')->where('invited_user_id', $user->id)->where('status', 'waiting')
+                ->where('created_at', '>=', now()->subDay())->latest()->limit(10)->get(),
             'recent' => GameMatch::with(['host', 'guest', 'winner'])
                 ->where('status', 'finished')
                 ->where(fn ($q) => $q->where('host_user_id', $user->id)->orWhere('guest_user_id', $user->id))
@@ -37,6 +40,21 @@ class MatchController extends Controller
         $data = $request->validate(['mode' => ['sometimes', 'string', 'in:versus,coop']]);
         GameMatch::where('host_user_id', $request->user()->id)->where('status', 'waiting')->delete();
         $match = GameMatch::createFor($request->user(), $data['mode'] ?? 'versus');
+
+        return redirect()->route('game', ['code' => $match->code]);
+    }
+
+    /** Challenge a specific pilot: opens a lobby only they can join and lists it in their lobby. */
+    public function challenge(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['mode' => ['sometimes', 'string', 'in:versus,coop']]);
+        if ($user->is($request->user())) {
+            return redirect()->route('profile', $user);
+        }
+
+        GameMatch::where('host_user_id', $request->user()->id)->where('status', 'waiting')->delete();
+        $match = GameMatch::createFor($request->user(), $data['mode'] ?? 'versus');
+        $match->update(['invited_user_id' => $user->id]);
 
         return redirect()->route('game', ['code' => $match->code]);
     }
@@ -63,6 +81,10 @@ class MatchController extends Controller
         }
         if ($match->status !== 'waiting') {
             throw ValidationException::withMessages(['code' => 'That match has already started.'])->redirectTo(route('multiplayer'));
+        }
+
+        if ($match->invited_user_id && $match->invited_user_id !== $user->id) {
+            throw ValidationException::withMessages(['code' => 'That match is a private challenge for another pilot.'])->redirectTo(route('multiplayer'));
         }
 
         $match->update(['guest_user_id' => $user->id, 'status' => 'active']);

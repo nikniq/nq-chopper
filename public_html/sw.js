@@ -4,7 +4,7 @@
  * (always fresh online) and fall back to the last cached copy of the same file, whatever its version,
  * when offline. Only the plain /play page is cached; the Daily Challenge and online matches need the
  * network. Old caches are deleted on activate. */
-const VERSION = 'nq-v2';
+const VERSION = 'nq-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
@@ -39,6 +39,10 @@ self.addEventListener('fetch', e => {
     if (url.origin !== self.location.origin) return;
     // Never cache matchmaking, scores, auth or APIs
     if (/^\/(matches|scores|login|register|logout|settings|api|join|auth|ping|admin|health)/.test(url.pathname)) return;
-    if (/^\/(css|js)\//.test(url.pathname) || /\.(svg|png|webmanifest|ico)$/.test(url.pathname)) { e.respondWith(networkFirst(req)); return; }
+    if (/^\/(css|js)\//.test(url.pathname) || /\.(svg|png|jpg|webp|webmanifest|ico)$/.test(url.pathname)) { e.respondWith(networkFirst(req)); return; }
     if (url.pathname === '/play' && url.search === '') { e.respondWith(networkFirst(req, '/play')); return; }
+    // Any other page while offline: fall back to the cached solo game rather than the browser's error page
+    if (req.mode === 'navigate') {
+        e.respondWith(fetch(req).catch(async () => (await caches.match('/play', { cacheName: VERSION })) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })));
+    }
 });

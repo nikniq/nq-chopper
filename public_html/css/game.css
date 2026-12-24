@@ -204,3 +204,7 @@ body > .topbar { position: relative; }
 @media (max-width: 560px) { #claimBox .cb-login { display: none; } #claimBox { font-size: 0.72rem; } }
 @keyframes cbPulse { 50% { box-shadow: 0 0 0 6px #ffd54a33; } }
 @media (max-height: 420px) { #claimBox { bottom: 1%; padding: 4px 10px; font-size: 0.78rem; } #claimBox .cb-go { padding: 4px 10px; } }
+#hangarBtn { position: absolute; right: 12px; top: 12px; z-index: 6; background: #0d1622cc; color: #fff; border: 2px solid #6c8; border-radius: 999px; padding: 6px 14px; font: 700 0.8rem inherit; cursor: pointer; box-shadow: 0 4px 14px #0008; white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+#hangarBtn:hover { background: #1a2a3acc; }
+#hangarBtn[hidden] { display: none; }
+@media (max-height: 420px) { #hangarBtn { padding: 4px 10px; font-size: 0.7rem; } }

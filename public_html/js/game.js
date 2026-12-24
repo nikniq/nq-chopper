@@ -682,6 +682,47 @@
     // screenshot helper: pretend a wave-6 save exists
     if (location.hash.indexOf('#continue-demo') === 0) lsSet(CKPT_KEY, JSON.stringify({ v: 1, wave: 6, lives: 1, score: 15200, credits: 640, rescued: 30, lost: 2, troops: 0, upgrades: {}, stats: {}, army: {} }));
     if (location.hash === '#continue-demo-click') setTimeout(() => { updateContinueBtn(); continueBtn && continueBtn.click(); }, 600);
+    // Hangar: cosmetic airframes unlocked by the best wave ever reached. Client-only (the sim never sees
+    // it), so it cannot affect balance or multiplayer sync; other pilots are drawn with the standard model.
+    const HANGAR = [
+        { name: 'Huey', wave: 0 },
+        { name: 'Scout', wave: 5 },
+        { name: 'Viper', wave: 10 },
+        { name: 'Phantom', wave: 15 }
+    ];
+    let unlockWave = Math.max(bestWave, parseInt(lsGet('nqHangarWave', '0'), 10) || 0); // live during a run; bestWave itself only moves at game over for the records banner
+    let heliModel = Math.min(parseInt(lsGet('nqHeliModel', '0'), 10) || 0, HANGAR.length - 1);
+    const unlocked = i => unlockWave >= HANGAR[i].wave;
+    if (!unlocked(heliModel)) heliModel = 0;
+    function cycleHeliModel() {
+        do { heliModel = (heliModel + 1) % HANGAR.length; } while (!unlocked(heliModel));
+        lsSet('nqHeliModel', String(heliModel)); needsRender = true; buzz(15); updateHangarBtn();
+    }
+    function noteWave(w) {
+        if (w <= unlockWave) return;
+        const before = HANGAR.filter((m, i) => unlocked(i)).length;
+        unlockWave = w; lsSet('nqHangarWave', String(w));
+        const m = HANGAR.find(x => x.wave === w);
+        if (m && HANGAR.filter((x, i) => unlocked(i)).length > before) toast('🚁 New chopper unlocked: ' + m.name + ' - pick it in the Hangar (H)', 4000);
+    }
+    const hangarBtn = (() => {
+        if (!document.createElement || !canvasWrapper.appendChild) return null;
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'hangarBtn'; b.hidden = true;
+        b.addEventListener('click', e => { e.stopPropagation(); cycleHeliModel(); });
+        ['pointerdown', 'touchstart'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+        canvasWrapper.appendChild(b);
+        return b;
+    })();
+    function updateHangarBtn() {
+        if (!hangarBtn) return;
+        const show = screen === 'title' || screen === 'gameover';
+        hangarBtn.hidden = !show;
+        if (!show) return;
+        const next = HANGAR.find((m, i) => !unlocked(i));
+        const t = '🚁 ' + HANGAR[heliModel].name + (isTouch ? '' : ' (H)') + (next ? ' · ' + next.name + ' at wave ' + next.wave : '');
+        if (hangarBtn.textContent !== t) hangarBtn.textContent = t;
+        hangarBtn.setAttribute('aria-label', 'Hangar: flying the ' + HANGAR[heliModel].name + '. Click to change chopper.');
+    }
     function updateContinueBtn() {
         if (!continueBtn) return;
         const c = mode === 'solo' && !daily && (screen === 'title' || screen === 'gameover') ? loadCheckpoint() : null;
@@ -1128,6 +1169,8 @@
     }
     function updateDomScore() {
         updateContinueBtn();
+        updateHangarBtn();
+        if (sim && sim.mode !== 'versus' && sim.wave) noteWave(sim.wave);
         const p = local();
         if (!p || screen === 'title' || screen === 'lobby') {
             scoreDiv.textContent = mode === 'solo' ? (daily ? `Daily Challenge ${daily.day} | Best: ${highScore}` : `Best: ${highScore}`) : `Online match ${match.code}`;
@@ -1753,13 +1796,58 @@
             if (hf !== undefined && frame - hf < 4) { ctx.save(); ctx.globalAlpha = 0.65; ctx.fillStyle = '#fff'; ctx.fillRect(u.x, u.y, u.width, u.height); ctx.restore(); }
         });
     }
-    function drawHeli(h, body, glass, flash) {
+    // Sleeker hangar airframes (fuselage, tail and canopy). Upgrades, rotor, skids and lights stay shared.
+    function poly(pts, d) { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(d * x, y) : ctx.moveTo(d * x, y))); ctx.closePath(); }
+    function drawAirframe(model, d, body, accent, shade, flash) {
+        const restoreA = flash ? 0.45 : 1;
+        const fill = pts => { ctx.fillStyle = body; poly(pts, d); ctx.fill(); ctx.globalAlpha *= 0.35; ctx.fillStyle = shade; poly(pts, d); ctx.fill(); ctx.globalAlpha = restoreA; };
+        const tailRotor = (x, y, r) => { ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; const tr = Math.cos(frame * 0.9) * r; ctx.beginPath(); ctx.moveTo(d * x, y - tr); ctx.lineTo(d * x, y + tr); ctx.stroke(); };
+        if (model === 1) { // Scout: long slim body, tapered boom, swept fin, racing stripe
+            fill([[-2, -4], [-34, -2], [-34, 1], [-2, 3]]);
+            fill([[-30, -2], [-37, -14], [-32, -14], [-26, -2]]);
+            fill([[-30, 1], [-35, 7], [-31, 7], [-27, 1]]);
+            tailRotor(-34, -6, 5);
+            fill([[-16, -6], [-6, -10], [14, -9], [26, -3], [28, 2], [20, 9], [-10, 9], [-18, 4]]);
+            ctx.fillStyle = 'rgba(255,255,255,0.75)'; poly([[-30, -1], [-10, -2], [18, -1], [18, 1], [-10, 0.5], [-30, 0.5]], d); ctx.fill();
+        } else if (model === 2) { // Viper: narrow attack fuselage, pointed nose, stub wings, ventral fin
+            fill([[-2, -3], [-35, -2], [-35, 1], [-2, 3]]);
+            fill([[-31, -2], [-38, -15], [-33, -15], [-28, -2]]);
+            tailRotor(-35, -7, 6);
+            fill([[-18, -5], [-6, -9], [6, -10], [16, -7], [30, 1], [24, 6], [6, 8], [-12, 7], [-19, 2]]);
+            ctx.fillStyle = shadeHex(accent, 0.6); poly([[-6, 2], [10, 2], [14, 4.5], [-8, 4.5]], d); ctx.fill();
+            ctx.fillStyle = '#2b2f36'; poly([[-8, 3], [8, 3], [10, 6], [-6, 6]], d); ctx.fill();
+            ctx.fillStyle = '#555'; ctx.fillRect(d === 1 ? -8 : -4, 6, 12, 2.5); ctx.fillRect(d === 1 ? 4 : -8, 6.5, 4, 1.5);
+        } else { // Phantom: faceted stealth body in matte grey, shrouded fan tail, team-coloured accents
+            fill([[-2, -4], [-30, -3], [-30, 2], [-2, 3]]);
+            ctx.fillStyle = body; ctx.beginPath(); ctx.arc(d * -32, -3, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#15181d'; ctx.beginPath(); ctx.arc(d * -32, -3, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(220,220,220,0.5)'; ctx.lineWidth = 1.2; const a = frame * 0.8; ctx.beginPath(); ctx.moveTo(d * -32 + Math.cos(a) * 4, -3 + Math.sin(a) * 4); ctx.lineTo(d * -32 - Math.cos(a) * 4, -3 - Math.sin(a) * 4); ctx.stroke();
+            fill([[-30, -9], [-36, -16], [-31, -16], [-26, -7]]);
+            fill([[-18, -4], [-8, -11], [10, -11], [20, -6], [31, 2], [22, 7], [-6, 9], [-16, 6]]);
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(d * -8, -11); ctx.lineTo(d * -2, 9); ctx.moveTo(d * 10, -11); ctx.lineTo(d * 22, 7); ctx.stroke();
+            ctx.fillStyle = accent; poly([[-28, -1], [-6, -2], [20, -1], [24, 1], [-6, 1], [-28, 1.2]], d); ctx.fill();
+            ctx.fillStyle = accent; ctx.fillRect(d === 1 ? -34 : 30, -16, 4, 1.6);
+        }
+    }
+    function drawCanopy(model, d, glass) {
+        const pts = model === 1 ? [[6, -8], [14, -9], [24, -3], [26, 0], [10, 0]]
+            : model === 2 ? [[0, -8], [8, -10], [14, -9], [24, -3], [18, -2], [4, -3]]
+            : [[2, -10], [12, -10], [26, -1], [14, -1]];
+        ctx.fillStyle = glass; poly(pts, d); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1; poly(pts, d); ctx.stroke();
+        if (model === 2) { ctx.beginPath(); ctx.moveTo(d * 11, -9.5); ctx.lineTo(d * 11, -3); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(d * (model === 3 ? 12 : 15), -6.5, 3.5, 1.2, d * 0.4, 0, Math.PI * 2); ctx.fill();
+    }
+    function drawHeli(h, body, glass, flash, model) {
+        model = model || 0;
         ctx.save();
         ctx.translate(cx(h), cy(h));
         ctx.rotate((h.spin || 0) + (h.tilt || 0));
         if (flash) ctx.globalAlpha = 0.45;
-        const d = h.dir;
+        const d = h.dir, accent = body;
+        if (model === 3) { body = '#2e343d'; glass = '#e8b84a'; }
         const shade = cached('heli' + body, () => { const g = ctx.createLinearGradient(0, -12, 0, 12); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, body); g.addColorStop(1, '#000000'); return g; });
+        if (model) drawAirframe(model, d, body, accent, shade, flash); else {
         // Tail boom and fin
         ctx.fillStyle = body;
         ctx.beginPath(); ctx.moveTo(d * -2, -5); ctx.lineTo(d * -30, -3); ctx.lineTo(d * -30, 2); ctx.lineTo(d * -2, 4); ctx.closePath(); ctx.fill();
@@ -1772,6 +1860,7 @@
         // Main body with vertical shading, then flat colour where the gradient is too strong
         ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(d * 4, 0, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha *= 0.35; ctx.fillStyle = shade; ctx.beginPath(); ctx.ellipse(d * 4, 0, 22, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = flash ? 0.45 : 1;
+        }
         // Weapon pod and winch
         ctx.fillStyle = '#444'; rrect(d * -6 - 7, 8, 14, 4, 2); ctx.fill(); ctx.fillStyle = '#222'; ctx.fillRect(d * -6 - 5, 9, 2, 2); ctx.fillRect(d * -6 + 1, 9, 2, 2);
         ctx.fillStyle = '#333'; ctx.fillRect(d * 6 - 2, 10, 4, 3);
@@ -1807,17 +1896,21 @@
             }
         }
         // Cockpit glass with frame
+        if (model) drawCanopy(model, d, glass); else {
         ctx.fillStyle = glass; ctx.beginPath(); ctx.ellipse(d * 14, -2, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(d * 14, -2, 9, 7, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = 'rgba(0,40,80,0.25)'; ctx.beginPath(); ctx.ellipse(d * 13, 1, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(-16, 14); ctx.lineTo(22, 14); ctx.moveTo(-8, 10); ctx.lineTo(-8, 14); ctx.moveTo(12, 10); ctx.lineTo(12, 14); ctx.stroke();
         // Door, panel line and exhaust
+        if (!model) {
         ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(d * -4, -8); ctx.lineTo(d * -4, 8); ctx.moveTo(d * -12, -6); ctx.lineTo(d * -12, 6); ctx.stroke();
         ctx.fillStyle = '#333'; ctx.fillRect(d === 1 ? -10 : 4, -13, 6, 3);
+        }
         // Cockpit glint
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(d * 16, -5, 4, 2, d * 0.5, 0, Math.PI * 2); ctx.fill();
+        if (!model) ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(d * 16, -5, 4, 2, d * 0.5, 0, Math.PI * 2); ctx.fill();
         // Mast + rotor: translucent disc with two blurred blades
         ctx.fillStyle = '#222'; ctx.fillRect(-2, -16, 4, 6);
         ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.ellipse(0, -17, 36, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -1997,7 +2090,7 @@
             const c = colorsOf(p.team), isLocal = p.id === localId;
             if (!p.alive && p.respawn > 120) return; // wreck gone until redeploy
             drawShadow(p);
-            drawHeli(p, c.body, c.glass, p.alive && p.invuln > 0 && frame % 6 < 3);
+            drawHeli(p, c.body, c.glass, p.alive && p.invuln > 0 && frame % 6 < 3, isLocal ? heliModel : 0);
             if (!isLocal && p.alive) {
                 drawHealthBar(p, 40);
                 ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center';
@@ -2407,7 +2500,7 @@
             overlay(0.45);
             // Demo flyby
             const fx = ((frame * 1.6) % (GAME_WIDTH + 200)) - 100, bobY = 70 + Math.sin(frame / 40) * 6;
-            drawHeli({ x: fx - 30, y: bobY - 12, width: 60, height: 24, dir: 1, tilt: 0.15 }, '#3c3', '#9ff', false);
+            drawHeli({ x: fx - 30, y: bobY - 12, width: 60, height: 24, dir: 1, tilt: 0.15 }, '#3c3', '#9ff', false, heliModel);
             // Logo with gradient fill and shadow
             ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 52px Arial';
             ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText('NQ CHOPPER', GAME_WIDTH / 2, 122);
@@ -2581,6 +2674,7 @@
         if (e.code === 'KeyM') toggleMute();
         if (e.code === 'KeyX' && !e.repeat) toggleFullscreen();
         if (e.code === 'KeyT') setTechOpen(!techOpen);
+        if (e.code === 'KeyH' && hangarBtn && !hangarBtn.hidden) cycleHeliModel();
         if (e.code === 'KeyC' && mode === 'solo' && continueBtn && !continueBtn.hidden) continueBtn.click();
         if (e.code === 'KeyR' && mode === 'solo' && (screen === 'gameover' || screen === 'paused')) startSolo();
     });

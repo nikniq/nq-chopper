@@ -239,3 +239,13 @@ table.board .score .val { position: relative; padding-left: 6px; }
 .perks li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; background: #ffffff08; font-size: 0.92rem; }
 .claim-note { background: #ffd54a1f; border: 1px solid #ffd54a77; color: #ffe27a; border-radius: 8px; padding: 8px 12px; font-weight: 600; }
 .claim-note[hidden] { display: none; }
+/* Home: live daily strip and sign-up pitch */
+.live-strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 0; padding: 6px 12px; border-radius: 999px; background: #ffffff0c; border: 1px solid #fff2; font-size: 0.88rem; color: var(--muted); }
+.live-strip strong { color: #fff; } .live-strip a { color: #ffd54a; font-weight: 700; text-decoration: none; }
+.live-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 0 #3ddc8488; animation: livePulse 2s infinite; }
+@keyframes livePulse { 70% { box-shadow: 0 0 0 8px #3ddc8400; } 100% { box-shadow: 0 0 0 0 #3ddc8400; } }
+#dailyCountdown { color: #fff; font-variant-numeric: tabular-nums; }
+.signup-pitch { display: flex; justify-content: center; }
+.signup-pitch .pitch-copy { width: 100%; max-width: 720px; padding: 28px; border-radius: 18px; background: radial-gradient(circle at top right, #ffd54a22, transparent 60%), var(--panel, #0004); border: 1px solid #ffd54a55; }
+.signup-pitch h2 { margin-top: 0; }
+.signup-pitch .cta { display: flex; gap: 10px; flex-wrap: wrap; }

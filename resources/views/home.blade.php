@@ -15,13 +15,20 @@
             <a href="{{ route('game') }}" class="btn btn-big btn-play">&#9654; Play free now</a>
             <a href="{{ route('game', ['daily' => 1]) }}" class="btn btn-big btn-ghost">Daily Challenge</a>
         </div>
+        <p class="live-strip" aria-live="off">
+            <span class="dot" aria-hidden="true"></span>
+            <a href="{{ route('game', ['daily' => 1]) }}">Today's challenge</a>
+            @if ($dailyPilots > 0) &middot; <strong>{{ number_format($dailyPilots) }}</strong> {{ Str::plural('pilot', $dailyPilots) }} flew it @endif
+            @if ($dailyLeaders->isNotEmpty()) &middot; score to beat <strong>{{ number_format($dailyLeaders->first()['score']) }}</strong> @endif
+            &middot; new world in <span id="dailyCountdown" data-reset="{{ \Carbon\Carbon::parse($today, 'UTC')->addDay()->timestamp }}">today</span>
+        </p>
         <p class="hero-note">
             @auth
                 Welcome back, <strong>{{ auth()->user()->name }}</strong>.
                 @if ($personalBest) Your best: <strong>{{ number_format($personalBest) }}</strong>. @endif
                 <a href="{{ route('multiplayer') }}">Play 1v1 or co-op online &rarr;</a>
             @else
-                Play instantly as a guest. <a href="{{ route('register') }}">Create a free account</a> to save scores, earn achievements and play online.
+                <span id="guestNote">Play instantly as a guest. <a href="{{ route('register') }}">Create a free account</a> to save scores, earn achievements and play online.</span>
             @endauth
         </p>
     </div>
@@ -49,9 +56,12 @@
         <div class="feature"><span class="ico" aria-hidden="true">🚁</span><h3>Daring rescues</h3><p>Land beside the huts, load up to four hostages and race them home through tank fire, flak and an enemy gunship.</p></div>
         <div class="feature"><span class="ico" aria-hidden="true">🪖</span><h3>Build your army</h3><p>Spend what you earn on soldiers and tanks. Hold them back, then release them to march on the enemy together.</p></div>
         <div class="feature"><span class="ico" aria-hidden="true">🏰</span><h3>Hold the ground</h3><p>Capture houses and upgrade them to bunkers, AA sites, fortresses and citadels that pay income and fire mortars.</p></div>
-        <div class="feature"><span class="ico" aria-hidden="true">🚀</span><h3>Upgrade your chopper</h3><p>Guns, armour, engine, bomb bay, flares, homing missiles and auto-repair. Every run you get stronger.</p></div>
+        <div class="feature"><span class="ico" aria-hidden="true">🚀</span><h3>Upgrade your chopper</h3><p>Piercing guns, missile barrages with cluster warheads, chaff, a drone jammer and a rescue winch. Star levels unlock brand-new abilities.</p></div>
+        <div class="feature"><span class="ico" aria-hidden="true">🌳</span><h3>Research a tech tree</h3><p>Unlock rocket teams, drone corps, field medics and heavy armour as the enemy fields its own rockets and drones.</p></div>
+        <div class="feature"><span class="ico" aria-hidden="true">💾</span><h3>Pick up where you left off</h3><p>Progress saves after every wave. Come back later and continue from the wave you reached.</p></div>
         <div class="feature"><span class="ico" aria-hidden="true">🗓️</span><h3>A new challenge every day</h3><p>Everyone flies the same world each day. One shot at the board, resetting at midnight UTC.</p></div>
         <div class="feature"><span class="ico" aria-hidden="true">🤝</span><h3>Play with friends</h3><p>Send a link and fly 1v1 or co-op online. Two bases, two armies, one winner.</p></div>
+        <div class="feature"><span class="ico" aria-hidden="true">🔥</span><h3>Streaks and records</h3><p>Chain kills from Double Kill to Unstoppable, and chase your furthest wave and longest streak.</p></div>
     </div>
 </section>
 
@@ -141,6 +151,26 @@
     </div>
 </section>
 
+@guest
+<section class="section signup-pitch">
+    <div class="pitch-copy">
+        <p class="eyebrow">Free pilot account</p>
+        <h2>Put your name on the board</h2>
+        <ul class="perks">
+            <li><span aria-hidden="true">🏆</span> Ranked on the all-time, weekly and daily leaderboards</li>
+            <li><span aria-hidden="true">⚔️</span> Duel or team up with friends online</li>
+            <li><span aria-hidden="true">🎖️</span> A pilot profile with your best runs and duel record</li>
+            <li><span aria-hidden="true">🚁</span> Already played as a guest? Your last run is claimed when you sign up</li>
+        </ul>
+        <div class="cta">
+            <a href="{{ route('register') }}" class="btn btn-big btn-play">Create free account</a>
+            <a href="{{ route('login') }}" class="btn btn-big btn-ghost">Log in</a>
+        </div>
+        <p class="muted small">20 seconds with Google or nikniq.com. No email spam, nothing to buy.</p>
+    </div>
+</section>
+@endguest
+
 <section class="section faq">
     <header class="section-head">
         <p class="eyebrow">Questions</p>
@@ -182,4 +212,30 @@
     </ul>
     </details>
 </section>
+<script>
+(function () {
+    var cd = document.getElementById('dailyCountdown');
+    if (cd) {
+        var end = +cd.dataset.reset * 1000;
+        var tick = function () { var s = Math.max(0, Math.floor((end - Date.now()) / 1000)); cd.textContent = Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm'; };
+        tick(); setInterval(tick, 30000);
+    }
+    var g = document.getElementById('guestNote');
+    if (g) {
+        try {
+            var run = JSON.parse(localStorage.getItem('nqPendingRun') || 'null');
+            var best = parseInt(localStorage.getItem('nqChopperHighScore') || '0', 10);
+            var score = run && run.score > 0 && Date.now() - run.at < 2 * 864e5 ? run.score : 0;
+            if (score || best) {
+                g.innerHTML = '';
+                var t = document.createElement('span');
+                t.textContent = score ? 'Welcome back, pilot. Your last run scored ' + score.toLocaleString() + '. ' : 'Welcome back, pilot. Your best here is ' + best.toLocaleString() + '. ';
+                var a = document.createElement('a'); a.href = @json(route('register')); a.textContent = score ? 'Sign up free to put it on the leaderboard →' : 'Sign up free so your next run counts →';
+                g.appendChild(t); g.appendChild(a);
+                if (score) fetch(@json(route('scores.board')) + '?score=' + score, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) { if (d.wouldRank) t.textContent = 'Welcome back, pilot. Your last run (' + score.toLocaleString() + ') would rank #' + d.wouldRank + '. '; }).catch(function () {});
+            }
+        } catch (e) {}
+    }
+})();
+</script>
 @endsection

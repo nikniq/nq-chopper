@@ -25,6 +25,7 @@ class HomeController extends Controller
             'dailyLeaders' => Score::cachedLeaderboard('daily'),
             'today' => Score::today(),
             'totals' => $totals,
+            'dailyPilots' => Cache::remember('home.dailyPilots.'.Score::today(), 120, fn () => Score::board('daily')->distinct('user_id')->count('user_id')),
             'personalBest' => auth()->check() ? Score::bestFor(auth()->user()) : null,
             'dailyBest' => auth()->check() ? Score::bestFor(auth()->user(), 'daily') : null,
         ]);

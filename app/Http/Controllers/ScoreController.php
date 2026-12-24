@@ -18,7 +18,14 @@ class ScoreController extends Controller
             'name' => $r['name'], 'score' => $r['score'], 'wave' => $r['wave'], 'me' => $me !== null && $r['user_id'] === $me,
         ])->values();
 
-        return response()->json(['mode' => $mode, 'rows' => $rows])->header('Cache-Control', 'public, max-age=30');
+        $out = ['mode' => $mode, 'rows' => $rows];
+        $score = $request->query('score');
+        if (is_string($score) && ctype_digit($score) && strlen($score) <= 9) {
+            $out['wouldRank'] = Score::wouldRank($mode, (int) $score);
+            $out['pilots'] = Score::board($mode, $mode === 'daily' ? Score::today() : null)->distinct('user_id')->count('user_id');
+        }
+
+        return response()->json($out)->header('Cache-Control', 'public, max-age=30');
     }
 
     /**

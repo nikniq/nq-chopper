@@ -177,6 +177,12 @@ class Score extends Model
     /**
      * 1-based position of this score among every player's best score.
      */
+    /** Where a score would land on a board if it were posted now (used to tempt guests to sign up). */
+    public static function wouldRank(string $mode, int $score, ?string $day = null): int
+    {
+        return static::board($mode, $day)->select('user_id')->groupBy('user_id')->havingRaw('MAX(score) > ?', [$score])->get()->count() + 1;
+    }
+
     public static function rankOf(Score $score): int
     {
         $better = static::board($score->mode, $score->day?->toDateString())

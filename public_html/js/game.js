@@ -56,7 +56,7 @@
             ctx.textAlign = 'left'; ctx.fillText((i + 1) + '. ' + String(r.name).slice(0, 14), x + 8, top + i * pitch, w - 70);
             ctx.textAlign = 'right'; ctx.fillText(String(r.score), x + w - 8, top + i * pitch);
         });
-        ctx.fillStyle = '#9cf'; ctx.textAlign = 'left'; ctx.font = hudFont(9, false); ctx.fillText(cfg.scoreUrl ? 'Full board: Leaderboard link above' : 'Log in to save your score', x + 8, top + pitch * 5, w - 16);
+        ctx.fillStyle = '#9cf'; ctx.textAlign = 'left'; ctx.font = hudFont(9, false); ctx.fillText(cfg.scoreUrl ? 'Full board: Leaderboard link above' : 'Sign up free to get on this board', x + 8, top + pitch * 5, w - 16);
         ctx.restore();
     }
     let lastAnnounced = '';
@@ -682,6 +682,7 @@
         particles = []; floatTexts = []; rings = []; craters = []; screenFlash = 0; newBest = false; submitStatus = ''; runStreak = 0; newRecords = []; savedWave = -1;
         runners = []; seatPrev = 0; rescuedPrev = 0; camLead = 0; camV = 0;
         if (shareBtn) shareBtn.style.display = 'none';
+        if (claimBox) claimBox.hidden = true;
         track('game_start', { mode: daily ? 'daily' : 'solo' });
         screen = 'playing'; screenTimer = 0;
         consumeFx();
@@ -697,6 +698,7 @@
         closeShop(); resetTouch(); clearInput();
         sim = Sim.createGame({ mode: 'solo', seed: 1 }); sim.fx = [];
         screen = 'title'; screenTimer = 0; particles = []; floatTexts = []; rings = []; craters = [];
+        if (claimBox) claimBox.hidden = true;
         exitFullscreen();
         try { const o = window.screen && window.screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) { /* ignore */ }
         needsRender = true;
@@ -733,9 +735,47 @@
     if (cfg.pingUrl && typeof fetch === 'function') {
         setInterval(() => { if (!document.hidden) fetch(cfg.pingUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).catch(() => {}); }, 5 * 60 * 1000);
     }
+    // Guests: keep the finished run so it can be claimed after signing up, and show where it would rank
+    const PENDING_KEY = 'nqPendingRun', utcDay = () => new Date().toISOString().slice(0, 10);
+    const claimBox = (() => {
+        if (!document.createElement || !canvasWrapper.appendChild || cfg.scoreUrl || !cfg.registerUrl) return null;
+        const d = document.createElement('div'); d.id = 'claimBox'; d.hidden = true;
+        d.innerHTML = '<span class="cb-msg"></span> <a class="cb-go"></a> <a class="cb-login"></a>';
+        d.querySelector('.cb-go').href = cfg.registerUrl; d.querySelector('.cb-go').textContent = 'Sign up free to claim it';
+        d.querySelector('.cb-login').href = cfg.loginUrl; d.querySelector('.cb-login').textContent = 'or log in';
+        ['pointerdown', 'touchstart', 'click'].forEach(ev => d.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+        d.querySelectorAll('a').forEach(a => a.addEventListener('click', () => track('claim_cta', { to: a.className })));
+        canvasWrapper.appendChild(d);
+        return d;
+    })();
+    function offerClaim(p) {
+        if (!claimBox || p.score <= 0) return;
+        lsSet(PENDING_KEY, JSON.stringify({ score: p.score, wave: sim.wave, rescued: p.rescued, mode: daily ? 'daily' : 'solo', day: daily ? utcDay() : null, at: Date.now() }));
+        const msg = claimBox.querySelector('.cb-msg');
+        msg.textContent = '🏆 Your ' + p.score.toLocaleString() + ' isn\'t on the leaderboard yet.';
+        claimBox.hidden = false;
+        if (cfg.boardUrl && typeof fetch === 'function') fetch(cfg.boardUrl + '?mode=' + (daily ? 'daily' : 'solo') + '&score=' + p.score, { headers: { 'Accept': 'application/json' } })
+            .then(r => r.ok ? r.json() : Promise.reject()).then(d => { if (d.wouldRank) msg.textContent = '🏆 Your ' + p.score.toLocaleString() + ' would rank #' + d.wouldRank + (d.pilots ? ' of ' + (d.pilots + 1) : '') + (daily ? ' today.' : '.'); })
+            .catch(() => {});
+    }
+    // Signed in with a guest run waiting (fresh within 2 days; a daily run only on its own day): post it now
+    if (cfg.scoreUrl && typeof fetch === 'function') {
+        let run = null; try { run = JSON.parse(lsGet(PENDING_KEY, 'null')); } catch (e) { run = null; }
+        if (run) {
+            lsSet(PENDING_KEY, 'null');
+            if (run.score > 0 && Date.now() - run.at < 2 * 864e5 && (run.mode !== 'daily' || run.day === utcDay())) {
+                fetch(cfg.scoreUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
+                    body: JSON.stringify({ score: run.score, wave: run.wave, rescued: run.rescued, mode: run.mode, day: run.day }) })
+                    .then(r => r.ok ? r.json() : Promise.reject()).then(d => { claimToast = { text: 'Guest run claimed: ' + run.score.toLocaleString() + ' · rank #' + d.rank, t: 360 }; board.fetchedAt = 0; track('claim_done', { score: run.score }); needsRender = true; })
+                    .catch(() => {});
+            }
+        }
+    }
+    let claimToast = null;
     function submitScore(p) {
         if (sim.continued) { submitStatus = 'CONTINUED RUN · NOT RANKED ON THE LEADERBOARD'; return; }
-        if (!cfg.scoreUrl || typeof fetch !== 'function') return;
+        if (!cfg.scoreUrl) { offerClaim(p); return; }
+        if (typeof fetch !== 'function') return;
         submitStatus = 'SAVING SCORE...';
         fetch(cfg.scoreUrl, { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
@@ -2466,6 +2506,13 @@
             drawPost();
         }
         drawOverlays();
+        if (claimToast && claimToast.t > 0) {
+            claimToast.t--; needsRender = true;
+            ctx.save(); ctx.globalAlpha = Math.min(1, claimToast.t / 40); ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center';
+            const w = ctx.measureText(claimToast.text).width + 28;
+            ctx.fillStyle = '#1f6f3aee'; rrect(GAME_WIDTH / 2 - w / 2, 70, w, 28, 14); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.fillText('✓ ' + claimToast.text, GAME_WIDTH / 2, 89); ctx.restore();
+        }
         ctx.restore();
     }
 

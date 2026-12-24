@@ -195,3 +195,12 @@ body > .topbar { position: relative; }
 #continueBtn:hover { background: #2a82f0; }
 #continueBtn[hidden] { display: none; }
 @media (max-height: 420px) { #continueBtn { bottom: 8%; padding: 6px 14px; font-size: 0.8rem; } }
+/* Guest game over: claim your score */
+#claimBox { position: absolute; left: 50%; bottom: 1.5%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; white-space: nowrap; justify-content: center; max-width: 98%; padding: 4px 6px 4px 12px; border-radius: 12px; background: #000c; border: 1px solid #ffd54a88; box-shadow: 0 6px 20px #0008; color: #fff; font: 600 0.8rem 'Segoe UI', Arial, sans-serif; }
+#claimBox[hidden] { display: none; }
+#claimBox .cb-go { background: #ffd54a; color: #111; font-weight: 800; text-decoration: none; padding: 4px 12px; border-radius: 999px; animation: cbPulse 1.6s ease-in-out infinite; }
+#claimBox .cb-go:hover { background: #ffe27a; }
+#claimBox .cb-login { color: #9cf; font-size: 0.75rem; }
+@media (max-width: 560px) { #claimBox .cb-login { display: none; } #claimBox { font-size: 0.72rem; } }
+@keyframes cbPulse { 50% { box-shadow: 0 0 0 6px #ffd54a33; } }
+@media (max-height: 420px) { #claimBox { bottom: 1%; padding: 4px 10px; font-size: 0.78rem; } #claimBox .cb-go { padding: 4px 10px; } }

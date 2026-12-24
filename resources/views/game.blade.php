@@ -84,7 +84,7 @@
     </div>
     <div id="rotateHint" aria-hidden="true"><div><div class="rot-icon">📱↻</div>Rotate your phone to landscape to fly</div></div>
     </div>
-    <script>window.NQ_CONFIG = { scoreUrl: @json(auth()->check() ? route('scores.store') : null), csrf: @json(csrf_token()), match: @json($match ?? null), daily: @json($daily ?? null), pingUrl: @json(auth()->check() ? route('ping') : null), boardUrl: @json(route('scores.board')) };</script>
+    <script>window.NQ_CONFIG = { scoreUrl: @json(auth()->check() ? route('scores.store') : null), csrf: @json(csrf_token()), match: @json($match ?? null), daily: @json($daily ?? null), pingUrl: @json(auth()->check() ? route('ping') : null), boardUrl: @json(route('scores.board')), registerUrl: @json(route('register')), loginUrl: @json(route('login')) };</script>
     <script>
         (function () {
             var b = document.getElementById('copyInvite');

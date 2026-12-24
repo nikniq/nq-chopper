@@ -87,4 +87,15 @@ class LeaderboardPageTest extends TestCase
             ->assertSee('2 / 3')->assertSee('Average score')->assertSee('2,000')->assertSee('#1')->assertSee('Score trend')->assertSee('polyline', false);
         $this->get(route('profile', $b))->assertOk()->assertDontSee('Score trend');
     }
+
+    public function test_board_api_previews_guest_rank(): void
+    {
+        User::factory()->create()->scores()->create(['score' => 9000, 'wave' => 6, 'rescued' => 20]);
+        User::factory()->create()->scores()->create(['score' => 3000, 'wave' => 3, 'rescued' => 8]);
+
+        $this->getJson('/api/leaderboard?score=5000')->assertOk()->assertJson(['wouldRank' => 2, 'pilots' => 2]);
+        $this->getJson('/api/leaderboard?score=99999')->assertJson(['wouldRank' => 1]);
+        $this->getJson('/api/leaderboard?score=abc')->assertJsonMissing(['wouldRank' => 1])->assertJsonMissingPath('wouldRank');
+        $this->get('/register')->assertOk()->assertSee('Join the squadron')->assertSee('nqPendingRun');
+    }
 }

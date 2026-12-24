@@ -234,3 +234,8 @@ table.board .score .val { position: relative; padding-left: 6px; }
   table.board .when, table.board th:last-child { display: none; }
   table.board .score { min-width: 0; }
 }
+/* Register: perks and claim note */
+.perks { list-style: none; padding: 0; margin: 4px 0 16px; display: grid; gap: 6px; }
+.perks li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; background: #ffffff08; font-size: 0.92rem; }
+.claim-note { background: #ffd54a1f; border: 1px solid #ffd54a77; color: #ffe27a; border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.claim-note[hidden] { display: none; }

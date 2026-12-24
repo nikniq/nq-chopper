@@ -2041,10 +2041,23 @@
             ctx.fillStyle = '#f90'; ctx.fillRect(b.x - 3, b.y - 9, 6, 3);
         });
     }
+    const HOT_COLORS = { '#ff3': 1, '#f80': 1, '#f33': 1, '#fff': 1, '#ffd': 1, '#fc6': 1 };
+    const puffSprite = (col) => cached('puff' + col, () => makeSprite(32, (g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, col); r.addColorStop(0.55, col); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, n, n); }));
     function drawParticles() {
+        if (!lowDetail) {
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            particles.forEach(p => {
+                if (p.grow || p.debris || !HOT_COLORS[p.color]) return;
+                const a = clamp(p.life / p.maxLife, 0, 1), gr = p.size * 2.4;
+                ctx.globalAlpha = a * 0.55;
+                ctx.drawImage(glowSprite(p.color === '#f33' ? '#ff5020' : '#ffa040'), p.x - gr, p.y - gr, gr * 2, gr * 2);
+            });
+            ctx.restore();
+        }
         particles.forEach(p => {
             ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1) * (p.grow ? 0.7 : 1);
-            if (p.streak) { ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 3, p.y - p.vy * 3); ctx.stroke(); }
+            if (p.grow && !lowDetail) { const r = p.size * 0.75; ctx.drawImage(puffSprite(p.color), p.x - r, p.y - r, r * 2, r * 2); }
+            else if (p.streak) { ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 3, p.y - p.vy * 3); ctx.stroke(); }
             else if (p.debris) { p.rot += p.spin; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); }
             else if (p.grow) { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); ctx.fill(); }
             else { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }

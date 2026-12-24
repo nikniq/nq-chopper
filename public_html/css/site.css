@@ -196,3 +196,41 @@ body.site { background: radial-gradient(1200px 600px at 70% -10%, #1f3a6b55, tra
 .nq-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff; color: #2f6fd6; font-weight: 900; font-size: 0.75rem; letter-spacing: -0.5px; }
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #ffffff22; }
+/* Leaderboard visuals: podium, medals, score bars */
+.podium { list-style: none; margin: 8px 0 22px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.pod { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 16px 10px 0; border-radius: 14px 14px 6px 6px; background: linear-gradient(to bottom, #ffffff14, #0003); border: 1px solid #fff2; overflow: hidden; }
+.pod-1 { --c: #ffd54a; border-color: #ffd54a88; background: linear-gradient(to bottom, #ffd54a2a, #0003); box-shadow: 0 0 24px #ffd54a22; }
+.pod-2 { --c: #cfd8e3; border-color: #cfd8e366; }
+.pod-3 { --c: #e0965a; border-color: #e0965a66; }
+.pod-avatar { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.4rem; color: #111; background: var(--c, #9cf); box-shadow: 0 0 0 3px #0006, 0 0 0 5px var(--c, #9cf); }
+.pod-1 .pod-avatar { width: 64px; height: 64px; font-size: 1.7rem; }
+.pod-medal { font-size: 1.5rem; margin-top: -14px; filter: drop-shadow(0 2px 2px #0008); }
+.pod-name { color: #fff; font-weight: 700; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod-name:hover { text-decoration: underline; }
+.pod-score { font-size: 1.35rem; font-weight: 800; color: var(--c, #fff); font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+.pod-meta { font-size: 0.78rem; color: var(--muted); }
+.pod-step { align-self: stretch; margin-top: 10px; padding: 6px 0; font-size: 1.6rem; font-weight: 900; color: #0009; background: var(--c, #9cf); }
+.pod-1 .pod-step { padding: 18px 0; } .pod-2 .pod-step { padding: 10px 0; }
+.pod.me { outline: 2px solid #8f8; outline-offset: 2px; }
+table.board td { vertical-align: middle; }
+table.board tbody tr { transition: background 0.15s; }
+table.board tbody tr:hover { background: #ffffff0d; }
+table.board tbody tr:nth-child(even) { background: #ffffff05; }
+table.board tr.me { background: #3a7a3a33 !important; box-shadow: inset 3px 0 0 #8f8; }
+table.board .rank { width: 44px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.board .medal { font-size: 1.25rem; }
+table.board .who { white-space: nowrap; }
+table.board .who a { color: #fff; text-decoration: none; } table.board .who a:hover { text-decoration: underline; }
+table.board .lb-avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 8px; border-radius: 50%; background: #2f6fd6; color: #fff; font-weight: 800; font-size: 0.8rem; vertical-align: middle; }
+tr.top1 .lb-avatar { background: #ffd54a; color: #111; } tr.top2 .lb-avatar { background: #cfd8e3; color: #111; } tr.top3 .lb-avatar { background: #e0965a; color: #111; }
+.you { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: #8f8; color: #111; font-size: 0.68rem; font-weight: 800; letter-spacing: 1px; vertical-align: middle; }
+table.board .score { position: relative; min-width: 120px; font-weight: 700; font-variant-numeric: tabular-nums; }
+table.board .score .bar { position: absolute; left: 4px; top: 50%; height: 70%; transform: translateY(-50%); width: var(--w, 0%); max-width: calc(100% - 8px); border-radius: 4px; background: linear-gradient(to right, #2f6fd655, #2f6fd622); }
+tr.top1 .score .bar { background: linear-gradient(to right, #ffd54a55, #ffd54a18); }
+table.board .score .val { position: relative; padding-left: 6px; }
+.wave { display: inline-block; min-width: 28px; text-align: center; padding: 1px 6px; border-radius: 10px; background: #ffff0018; color: #ff0; font-weight: 700; font-size: 0.85rem; }
+@media (max-width: 600px) {
+  .podium { gap: 6px; } .pod { padding: 12px 4px 0; } .pod-meta { display: none; } .pod-score { font-size: 1.05rem; }
+  table.board .when, table.board th:last-child { display: none; }
+  table.board .score { min-width: 0; }
+}

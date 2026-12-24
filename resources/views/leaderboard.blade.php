@@ -17,16 +17,16 @@
     @if ($duels->isEmpty())
         <p class="muted">No duels finished yet.</p>
     @else
-        <table>
+        <table class="board">
             <thead><tr><th>#</th><th>Pilot</th><th>Wins</th><th>Played</th><th>Win rate</th></tr></thead>
             <tbody>
             @foreach ($duels as $i => $d)
                 <tr @class(['me' => $me && $d['user']->id === $me->id])>
-                    <td>{{ $i + 1 }}</td>
-                    <td><a href="{{ route('profile', $d['user']) }}">{{ $d['user']->name }}</a></td>
+                    <td class="rank">@if ($i < 3)<span class="medal" title="Rank {{ $i + 1 }}">{{ ['🥇', '🥈', '🥉'][$i] }}</span>@else{{ $i + 1 }}@endif</td>
+                    <td class="who"><span class="lb-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($d['user']->name, 0, 1)) }}</span><a href="{{ route('profile', $d['user']) }}">{{ $d['user']->name }}</a></td>
                     <td>{{ $d['wins'] }}</td>
                     <td>{{ $d['played'] }}</td>
-                    <td>{{ $d['rate'] }}%</td>
+                    <td class="score"><span class="bar" style="--w: {{ $d['rate'] }}%"></span><span class="val">{{ $d['rate'] }}%</span></td>
                 </tr>
             @endforeach
             </tbody>
@@ -64,19 +64,42 @@
     @if ($rows->isEmpty())
         <p class="muted">No scores on this board yet.</p>
     @else
-        <table>
+        @php
+            $ranks = []; $rank = 0; $prev = null;
+            foreach ($rows as $i => $row) { if ($row->score !== $prev) { $rank = $i + 1; $prev = $row->score; } $ranks[$i] = $rank; }
+            $top = max(1, (int) $rows->first()->score);
+            $medals = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
+            $podium = $rows->take(3);
+        @endphp
+        @if ($podium->count() >= 2)
+            <ol class="podium" aria-label="Top pilots">
+                @foreach ([1, 0, 2] as $slot)
+                    @if ($podium->has($slot))
+                        @php $row = $podium[$slot]; $r = $ranks[$slot]; @endphp
+                        <li @class(['pod', 'pod-'.$r, 'me' => auth()->check() && $row->user_id === auth()->id()])>
+                            <span class="pod-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($row->user->name, 0, 1)) }}</span>
+                            <span class="pod-medal" aria-hidden="true">{{ $medals[$r] ?? '' }}</span>
+                            <a class="pod-name" href="{{ route('profile', $row->user) }}">{{ $row->user->name }}</a>
+                            <span class="pod-score">{{ number_format($row->score) }}</span>
+                            <span class="pod-meta">Wave {{ $row->wave }} &middot; {{ $row->rescued }} rescued</span>
+                            <span class="pod-step"><span class="sr-only">Rank </span>{{ $r }}</span>
+                        </li>
+                    @endif
+                @endforeach
+            </ol>
+        @endif
+        <table class="board">
             <thead><tr><th>#</th><th>Pilot</th><th>Score</th><th>Wave</th><th>Rescued</th><th>When</th></tr></thead>
             <tbody>
-            @php $rank = 0; $prev = null; @endphp
             @foreach ($rows as $i => $row)
-                @php if ($row->score !== $prev) { $rank = $i + 1; $prev = $row->score; } @endphp
-                <tr @class(['me' => auth()->check() && $row->user_id === auth()->id()])>
-                    <td>{{ $rank }}</td>
-                    <td><a href="{{ route('profile', $row->user) }}">{{ $row->user->name }}</a></td>
-                    <td>{{ number_format($row->score) }}</td>
-                    <td>{{ $row->wave }}</td>
+                @php $r = $ranks[$i]; @endphp
+                <tr @class(['me' => auth()->check() && $row->user_id === auth()->id(), 'top'.$r => $r <= 3])>
+                    <td class="rank">@if ($r <= 3)<span class="medal" title="Rank {{ $r }}">{{ $medals[$r] }}</span>@else{{ $r }}@endif</td>
+                    <td class="who"><span class="lb-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($row->user->name, 0, 1)) }}</span><a href="{{ route('profile', $row->user) }}">{{ $row->user->name }}</a>@if (auth()->check() && $row->user_id === auth()->id())<span class="you">YOU</span>@endif</td>
+                    <td class="score"><span class="bar" style="--w: {{ round(100 * $row->score / $top) }}%"></span><span class="val">{{ number_format($row->score) }}</span></td>
+                    <td><span class="wave">{{ $row->wave }}</span></td>
                     <td>{{ $row->rescued }}</td>
-                    <td class="muted">{{ $row->created_at->diffForHumans() }}</td>
+                    <td class="muted when">{{ $row->created_at->diffForHumans() }}</td>
                 </tr>
             @endforeach
             </tbody>

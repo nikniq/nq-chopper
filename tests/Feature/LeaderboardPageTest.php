@@ -28,6 +28,8 @@ class LeaderboardPageTest extends TestCase
         $this->get('/leaderboard?board=monthly')->assertOk()->assertSeeInOrder(['Newbie', 'Me'])->assertDontSee('Oldtimer');
         $this->get('/leaderboard?board=weekly')->assertOk()->assertSee('Newbie')->assertDontSee('Oldtimer');
         $this->get('/leaderboard?board=bogus')->assertNotFound();
+        $this->get('/leaderboard')->assertSee('class="podium"', false)->assertSee('pod pod-1', false)->assertSee('--w: 100%', false)->assertSee('🥇');
+        if ($dump = getenv('LB_DUMP')) file_put_contents($dump, $this->actingAs($me)->get('/leaderboard')->getContent());
 
         $this->actingAs($me)->get('/leaderboard')->assertSee('Your rank: <strong>#3</strong>', false)->assertSee('2,000');
         $this->actingAs($me)->get('/leaderboard?board=monthly')->assertSee('#2</strong>', false);
@@ -61,7 +63,7 @@ class LeaderboardPageTest extends TestCase
         $this->assertSame(['pilots' => 3, 'runs' => 3, 'rescued' => 20, 'topWave' => 7], Score::periodTotals('alltime'));
         $this->actingAs($c)->get('/leaderboard')->assertSee('1,000 behind');
         $this->assertSame([1, 1, 3], collect(Score::periodBoard('alltime'))->map(fn ($r) => Score::periodRank('alltime', null, $r->user)['rank'])->all());
-        $this->get('/leaderboard')->assertSeeInOrder(['<td>1</td>', 'Ace', '<td>1</td>', 'Bee', '<td>3</td>', 'Cee'], false);
+        $this->get('/leaderboard')->assertSeeInOrder(['title="Rank 1"', 'Ace', 'title="Rank 1"', 'Bee', 'title="Rank 3"', 'Cee'], false);
     }
 
     public function test_duels_board_ignores_coop_and_profile_shows_stats(): void
